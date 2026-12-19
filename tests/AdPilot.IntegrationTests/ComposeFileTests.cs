@@ -3,9 +3,8 @@ using Xunit;
 namespace AdPilot.IntegrationTests;
 
 /// <summary>
-/// T0 integration scaffold. Real SQL Server/Redis integration tests need
-/// Docker (Testcontainers) and arrive with the schema in T1; they run in CI
-/// where Docker exists. Nothing here claims database verification.
+/// Compose-file sanity (T0). Real SQL Server tests live in
+/// RowLevelSecurityTests (T1) and need Docker/Testcontainers.
 /// </summary>
 public sealed class ComposeFileTests
 {
@@ -18,12 +17,6 @@ public sealed class ComposeFileTests
         {
             Assert.Contains(service, compose);
         }
-    }
-
-    [Fact(Skip = "Requires Docker/Testcontainers and the T1 schema; runs in CI from T1 onward.")]
-    public void SqlServer_row_level_security_isolates_tenants()
-    {
-        // Implemented in T1 (NFR-1): app login + SESSION_CONTEXT must hide other tenants' rows.
     }
 
     private static string FindRepoRoot()

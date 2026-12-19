@@ -42,6 +42,11 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__SqlServer: "Server=sqlserver,1433;Database=AdPilot;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
+      # Dev-only: migrations run as sa on startup. Real deployments use the
+      # adpilot_migrator / adpilot_app logins from deploy/sql/create-logins.sql
+      # (app login is DML-only so RLS applies; sa bypasses it).
+      ConnectionStrings__SqlServerMigrator: "Server=sqlserver,1433;Database=AdPilot;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
+      Database__ApplyMigrationsOnStartup: "true"
       ConnectionStrings__Redis: "redis:6379"
     ports:
       - "5000:8080"

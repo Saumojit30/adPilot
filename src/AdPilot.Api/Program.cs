@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AdPilot.Api.Diagnostics;
 using AdPilot.Infrastructure.HealthChecks;
+using AdPilot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
@@ -16,12 +17,21 @@ builder.Host.UseSerilog((_, _, config) => config
     .Enrich.WithProperty("ServiceName", "AdPilot.Api")
     .WriteTo.Console(new CompactJsonFormatter()));
 
+// EF Core context (app login). Registration opens no connection, so the
+// host still starts with the database absent (T0 behaviour preserved).
+builder.Services.AddAdPilotPersistence(builder.Configuration);
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks()
     .AddCheck<SqlServerHealthCheck>(SqlServerHealthCheck.Name, tags: ["ready"])
     .AddCheck<RedisHealthCheck>(RedisHealthCheck.Name, tags: ["ready"]);
 
 var app = builder.Build();
+
+// Opt-in only (Database:ApplyMigrationsOnStartup + migrator connection
+// string); failure logs and startup continues, readiness reports 503.
+await app.Services.ApplyMigrationsIfEnabledAsync(
+    app.Configuration,
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AdPilot.Api.Migrations"));
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<ProblemDetailsExceptionMiddleware>();

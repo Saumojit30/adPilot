@@ -10,5 +10,9 @@
     <PackageReference Include="xunit.v3.mtp-v2" />
     <!-- Testcontainers: real SQL Server/Redis in CI from T1 onward. Requires Docker. -->
     <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Testcontainers.MsSql" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AdPilot.Infrastructure\AdPilot.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

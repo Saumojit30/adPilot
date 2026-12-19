@@ -1,4 +1,4 @@
 # AdPilot.Domain
-Entities, value objects and invariants. No dependencies, no packages
-(architecture.md section 2). Intentionally empty at T0; schema/entities
-arrive in T1.
+Entities, enums and invariants. No dependencies, no packages
+(architecture.md section 2). T1 added the 17 data-model entities and the
+ITenantOwned marker that drives row-level security generation.

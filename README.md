@@ -9,9 +9,12 @@ Source of truth: [`docs/prd.md`](docs/prd.md) and the engineering pack in
 `mcp-design.md`, `task-backlog.md`). Requirement IDs (FR/NFR/US/SEC/ADR)
 in code and tests refer to those documents.
 
-**Status: Task T0 (repository scaffold, local runtime, CI) complete.**
-No business logic yet — auth is T2, schema/RLS is T1, frontend and the
-Python AI service arrive in later tasks (see `docs/task-backlog.md`).
+**Status: Task T1 (schema migrations + row-level security) complete.**
+T0 scaffold plus: EF Core model for all 17 tables, InitialCreate migration
+with model-generated RLS predicates, two-login setup script, and a
+Testcontainers RLS suite (runs in CI). No business logic yet — auth is T2,
+tenant-context plumbing is T3, frontend and the Python AI service arrive
+in later tasks (see `docs/task-backlog.md`).
 
 ## Prerequisites
 
@@ -81,14 +84,23 @@ Package versions are pinned centrally in `Directory.Packages.props`;
 `Directory.Build.props` enables nullable reference types and
 warnings-as-errors for every project.
 
-## Verification status (T0, honest)
+## Verification status (T1, honest)
 
 Verified on the development VM (.NET SDK 10.0.405, no Docker available):
 
 - `dotnet build adpilot.sln` — succeeds, 0 warnings / 0 errors.
-- Tests pass: UnitTests 15/15, Specs (Reqnroll) 1/1, IntegrationTests
-  1 passed + 1 skipped (the Docker/RLS placeholder). Test projects use
-  xunit v3 on Microsoft.Testing.Platform (in-process runner).
+- Tests: UnitTests 25/25 (incl. schema/RLS model tests), Specs
+  (Reqnroll) 1/1, IntegrationTests 1 passed + 9 skipped (the RLS suite
+  skips with reason where Docker is absent). Test projects use xunit v3
+  on Microsoft.Testing.Platform (in-process runner).
+- Offline migration proof: `dotnet ef migrations script --idempotent`
+  output committed at `deploy/sql/initial-create.sql` — 17 tables,
+  composite tenant FKs, named indexes, enum/measure check constraints,
+  and FILTER + BLOCK(insert/update) predicates for all 13 tenant tables,
+  generated from the EF model (`ITenantOwned`), not hand-listed.
+- Membership is deliberately outside RLS (data-model.md ERD places it
+  outside the tenant boundary; RLS there would break login bootstrap).
+  It keeps OrganizationId + composite FKs.
 - API run locally: `/api/v1/health/live` 200; `/api/v1/health/ready` 503
   naming `sqlserver` and `redis` (absent here, failing fast as designed);
   `X-Correlation-Id` generated and echoed; JSON log lines carry
@@ -98,8 +110,9 @@ Verified on the development VM (.NET SDK 10.0.405, no Docker available):
 NOT verified yet (no Docker on the dev VM):
 
 - `docker compose up` end-to-end, SQL Server/Redis health success path.
-- Testcontainers integration tests (the one T0 placeholder is skipped;
-  real RLS tests land in T1 and run in CI).
+- Migration actually applying to SQL Server, RLS enforcement at runtime,
+  and the Testcontainers RLS suite (written; skips locally without
+  Docker, runs in CI).
 - GitHub Actions CI run (workflow is written; repo is local-only so far).
 - ELK profile (full wiring is T15).
 

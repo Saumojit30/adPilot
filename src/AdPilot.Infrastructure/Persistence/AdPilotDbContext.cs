@@ -33,5 +33,21 @@ public sealed class AdPilotDbContext(DbContextOptions<AdPilotDbContext> options)
     {
         // Table names are the singular names from data-model.md, not DbSet plurals.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AdPilotDbContext).Assembly);
+
+        if (Database.ProviderName?.Contains("Sqlite", StringComparison.Ordinal) == true)
+        {
+            // Local API tests substitute SQLite for SQL Server (T2 design
+            // §6): drop SQL Server column types / default SQL SQLite
+            // cannot parse. This proves nothing about RLS — session
+            // context and predicates do not exist in SQLite.
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                foreach (var property in entityType.GetProperties())
+                {
+                    property.SetColumnType(null);
+                    property.SetDefaultValueSql(null);
+                }
+            }
+        }
     }
 }

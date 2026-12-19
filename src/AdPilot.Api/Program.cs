@@ -1,7 +1,13 @@
+using System.Text;
 using System.Text.Json;
 using AdPilot.Api.Diagnostics;
+using AdPilot.Api.Identity;
+using AdPilot.Application.Identity;
 using AdPilot.Infrastructure.HealthChecks;
+using AdPilot.Infrastructure.Identity;
 using AdPilot.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
@@ -20,6 +26,58 @@ builder.Host.UseSerilog((_, _, config) => config
 // EF Core context (app login). Registration opens no connection, so the
 // host still starts with the database absent (T0 behaviour preserved).
 builder.Services.AddAdPilotPersistence(builder.Configuration);
+builder.Services.AddAdPilotApplication();
+var authOptions = builder.Services.AddAdPilotIdentity(
+    builder.Configuration, builder.Environment.IsDevelopment());
+
+// JWT bearer validation (ADR-005): signature, issuer, audience and
+// lifetime (small clock skew). Anonymous only on register/login/
+// refresh/health, declared per endpoint; expired/invalid -> 401
+// problem details, never a bare challenge body.
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = authOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = authOptions.Audience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(60),
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(authOptions.SigningKey)),
+            NameClaimType = "sub",
+            RoleClaimType = "role",
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                await ProblemResults.WriteAsync(
+                    context.HttpContext,
+                    StatusCodes.Status401Unauthorized,
+                    "auth.unauthorized",
+                    "Unauthorized",
+                    "A valid access token is required.");
+            },
+            OnForbidden = async context =>
+            {
+                await ProblemResults.WriteAsync(
+                    context.HttpContext,
+                    StatusCodes.Status403Forbidden,
+                    "auth.forbidden",
+                    "Forbidden",
+                    "The caller does not have permission for this resource.");
+            },
+        };
+    });
+builder.Services.AddAuthorization();
+builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks()
     .AddCheck<SqlServerHealthCheck>(SqlServerHealthCheck.Name, tags: ["ready"])
@@ -35,7 +93,11 @@ await app.Services.ApplyMigrationsIfEnabledAsync(
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<ProblemDetailsExceptionMiddleware>();
+app.UseMiddleware<LoginRateLimitMiddleware>();
 app.UseSerilogRequestLogging();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
 
 if (app.Environment.IsDevelopment())
 {

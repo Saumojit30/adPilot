@@ -14,5 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AdPilot.Infrastructure\AdPilot.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\AdPilot.Application\AdPilot.Application.csproj" />
   </ItemGroup>
 </Project>

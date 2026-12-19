@@ -1,0 +1,81 @@
+using System.Text.Json;
+using AdPilot.Api.Diagnostics;
+using AdPilot.Application.Identity;
+using FluentValidation.Results;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AdPilot.Api.Identity;
+
+/// <summary>
+/// Maps use-case failures and validation errors to RFC 9457 problem
+/// details with stable codes (api-contract.md conventions). No stack
+/// traces, SQL, passwords or tokens ever appear in a response.
+/// </summary>
+public static class ProblemResults
+{
+    public static IActionResult FromResult<T>(HttpContext context, IdentityResult<T> result)
+    {
+        var problem = Base(context, result.Status, result.Code!, TitleFor(result.Code!));
+        problem["detail"] = result.Detail;
+        return Json(problem, result.Status);
+    }
+
+    public static IActionResult Validation(HttpContext context, ValidationResult validation)
+    {
+        var problem = Base(context, StatusCodes.Status400BadRequest,
+            "validation.failed", "Validation failed");
+        problem["detail"] = "One or more fields are invalid.";
+        problem["errors"] = validation.Errors
+            .GroupBy(e => ToCamelCase(e.PropertyName))
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(e => e.ErrorMessage).ToArray());
+        return Json(problem, StatusCodes.Status400BadRequest);
+    }
+
+    public static async Task WriteAsync(
+        HttpContext context, int status, string code, string title, string detail)
+    {
+        var problem = Base(context, status, code, title);
+        problem["detail"] = detail;
+        context.Response.StatusCode = status;
+        context.Response.ContentType = "application/problem+json";
+        await context.Response.WriteAsync(JsonSerializer.Serialize(problem));
+    }
+
+    private static Dictionary<string, object?> Base(
+        HttpContext context, int status, string code, string title) => new()
+    {
+        ["type"] = $"https://adpilot.dev/problems/{code.Replace('.', '-')}",
+        ["title"] = title,
+        ["status"] = status,
+        ["code"] = code,
+        ["correlationId"] =
+            context.Items.TryGetValue(CorrelationId.HeaderName, out var value)
+                ? value as string
+                : null,
+    };
+
+    private static IActionResult Json(Dictionary<string, object?> problem, int status) =>
+        new ContentResult
+        {
+            Content = JsonSerializer.Serialize(problem),
+            ContentType = "application/problem+json",
+            StatusCode = status,
+        };
+
+    private static string TitleFor(string code) => code switch
+    {
+        "auth.invalid_credentials" => "Invalid credentials",
+        "auth.invalid_refresh_token" => "Invalid refresh token",
+        "auth.refresh_reuse_detected" => "Refresh token reuse detected",
+        "auth.email_taken" => "Email already registered",
+        "auth.rate_limited" => "Too many login attempts",
+        _ => "Request failed",
+    };
+
+    private static string ToCamelCase(string name) =>
+        string.IsNullOrEmpty(name)
+            ? name
+            : char.ToLowerInvariant(name[0]) + name[1..];
+}

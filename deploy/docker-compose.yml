@@ -48,6 +48,7 @@ services:
       ConnectionStrings__SqlServerMigrator: "Server=sqlserver,1433;Database=AdPilot;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
       Database__ApplyMigrationsOnStartup: "true"
       ConnectionStrings__Redis: "redis:6379"
+      Auth__SigningKey: "${ADPILOT_AUTH_SIGNING_KEY:-}"
     ports:
       - "5000:8080"
     depends_on:

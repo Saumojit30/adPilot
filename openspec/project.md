@@ -46,8 +46,11 @@ tests. If code and docs disagree, stop and report; do not guess.
   dual-predicate per ADR-009), two-login script, Testcontainers RLS
   suite. Runtime enforcement UNVERIFIED — no Docker/SQL Server on the
   development VM; CI or the user's machine must prove it.
-- Next: T2 auth + organizations (first OpenSpec change), then T3
-  tenant-context plumbing. No business logic exists yet.
+- T2 implemented 2026-12-20 under OpenSpec change
+  `t2-auth-organizations` (approved with all four recommendations:
+  framework PBKDF2, SQLite local test substitute, earliest-org/none
+  active-org rule, HS256). Change NOT archived yet — archive after
+  user review / CI verification. Next: T3 tenant-context plumbing.
 
 ## Environment constraints
 

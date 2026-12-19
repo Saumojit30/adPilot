@@ -15,7 +15,7 @@ stable `code` (api-contract conventions).
 | --- | --- | --- |
 | `POST /auth/register` | Public | Validate email/password/displayName; hash password; create AppUser; 201. Duplicate email → 409 `auth.email_taken` (generic enough not to confirm more than registration itself reveals). No tokens returned; client logs in. |
 | `POST /auth/login` | Public, rate-limited | Verify credentials; on success mint access + refresh pair and return contract shape: `accessToken`, `refreshToken`, `expiresInSeconds: 900`, `user`, `activeOrganization`, `memberships[]`. Wrong email or password → 401 `auth.invalid_credentials`, identical body either way. |
-| `POST /auth/refresh` | Public (refresh token is the credential) | Look up by token hash; rotate (see §3); return new pair scoped to the same active organization as the chain was minted for — see open decision 3 note in §4. |
+| `POST /auth/refresh` | Public (refresh token is the credential) | Look up by token hash; rotate (see §3); return new pair scoped to the same active organization as the chain was minted for — see §4. |
 | `POST /auth/logout` | Bearer | Revoke the presented refresh token (idempotent; unknown/already-revoked still 204). Access token remains valid until expiry (15 min) — stated, standard for stateless JWT. |
 | `POST /organizations` | Bearer (any authenticated user, incl. no-org token) | Create Organization (name, reportingCurrency, sensitivity default Medium) + Owner Membership in one transaction; return 201 with organization and a fresh token pair scoped to it. |
 | `GET /me` | Bearer | Current user, active organization + role (from token claims, cross-checked against membership), all memberships with org names/roles. |
@@ -27,7 +27,7 @@ code. Validation failures → 400 `validation.failed` with field
 errors. Unknown JSON fields ignored; no endpoint accepts a tenant,
 user or role field from the client.
 
-## 2. Password hashing — open decision 1
+## 2. Password hashing — decision 1 RESOLVED: framework PBKDF2 (approved 2026-12-20)
 
 Options: (a) framework `PasswordHasher<AppUser>` (PBKDF2-HMAC-SHA256,
 versioned format, iteration count upgradeable, from
@@ -58,7 +58,7 @@ see §4), `iss`/`aud`/`exp`/`iat`/`jti`. Validated by JwtBearer
 middleware in Api: signature, issuer, audience, lifetime with small
 clock skew (≤ 60 s). Expired or invalid → 401 problem details.
 
-Signing — open decision 4: **HS256 with a ≥256-bit key from
+Signing — decision 4 RESOLVED (approved 2026-12-20): **HS256 with a ≥256-bit key from
 configuration** (`Auth:SigningKey`, user-secrets/env locally, Key
 Vault on Azure) recommended for v1: single issuer, single audience,
 no key-distribution problem yet. RS256 only earns its complexity
@@ -99,7 +99,7 @@ must persist across refresh — T4 can add the column then with a
 clear reason. Flagged here so the behaviour is chosen, not stumbled
 into.
 
-## 4. Active organization at login — open decision 3
+## 4. Active organization at login — decision 3 RESOLVED (approved 2026-12-20)
 
 Membership has no CreatedUtc; organizations do. Deterministic rule
 recommended:
@@ -148,7 +148,7 @@ secrets in the meantime). Pooled-connection context leakage is a T3
 acceptance item; T2's helper uses dedicated connections with
 read-only context to avoid pre-empting that design.
 
-## 6. Testing strategy — open decision 2
+## 6. Testing strategy — decision 2 RESOLVED: SQLite in-memory (approved 2026-12-20)
 
 No Docker/SQL Server on the dev VM. Three layers:
 
@@ -191,9 +191,9 @@ with a test clock/config override so the suite stays fast.
 
 New pinned packages expected (central versions, .NET 10 era):
 Microsoft.AspNetCore.Authentication.JwtBearer,
-Microsoft.Extensions.Identity.Core (if framework hasher chosen),
+Microsoft.Extensions.Identity.Core (framework hasher approved),
 FluentValidation (+ DI extensions), Microsoft.EntityFrameworkCore
-.Sqlite (tests only, if decision 2 goes that way),
+.Sqlite (tests only, decision 2 approved),
 Microsoft.AspNetCore.Mvc.Testing (tests). Each addition justified in
 the implementation commit; Domain gains no packages.
 

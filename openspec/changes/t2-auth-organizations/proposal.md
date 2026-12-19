@@ -1,10 +1,12 @@
 # T2 — Authentication and organizations
 
-Status: DRAFT proposal, written 2026-12-20. Proposal only, no code.
-First change under the OpenSpec discipline (user instruction
-2026-12-20: proposal before code, one change per task,
-`openspec validate --all` gate). Awaiting user approval and the open
-decisions below before any implementation. Backlog task T2 in
+Status: IMPLEMENTED 2026-12-20 — user approved the proposal and all
+four recommendations (see "Resolved decisions"). Local verification
+complete (see tasks.md 5.1–5.4 notes); not archived until user review
+/ CI verification of the SQL Server scenarios. First change under the
+OpenSpec discipline (user instruction 2026-12-20: proposal before
+code, one change per task, `openspec validate --all` gate).
+Backlog task T2 in
 `docs/task-backlog.md`; depends on T1 (done, runtime RLS unverified
 pending CI).
 
@@ -126,22 +128,16 @@ green locally with exact counts, integration scenarios written and
 skipping-with-reason locally / running in CI, `openspec validate
 --all` passes, README/docs status updated, honest unverified list.
 
-## Open decisions for the user
+## Resolved decisions (user-approved 2026-12-20)
 
-Recommendations are in design.md; none are silently decided.
+All four recommendations approved as drafted:
 
-1. **Password hasher:** framework `PasswordHasher` (PBKDF2) vs
-   Argon2id package. Recommendation: framework hasher for T2.
+1. **Password hasher:** framework `PasswordHasher` (PBKDF2).
 2. **Local test database:** EF Core SQLite in-memory for
-   WebApplicationFactory API tests vs unit/fakes only locally with
-   all DB scenarios CI-only. Recommendation: SQLite, with explicit
-   non-claims about RLS.
-3. **Active organization at login** when the user has zero or many
-   memberships. Recommendation: zero → token without `org_id`
-   (only `/me` + create-org usable); many → deterministic pick
-   (earliest organization) until T4 switching.
-4. **JWT signing:** symmetric HS256 from configuration vs asymmetric
-   RS256. Recommendation: HS256 for v1 single-issuer, revisit at T12.
-
-Approve as drafted (with decisions), or redirect. No code starts
-before approval.
+   WebApplicationFactory API tests, with explicit non-claims about
+   RLS (SQLite proves endpoint/token logic only).
+3. **Active organization at login:** zero memberships → token
+   without `org_id` (only `/me` + create-org usable); many →
+   deterministic earliest-organization pick until T4 switching.
+4. **JWT signing:** symmetric HS256 from configuration; revisit
+   RS256 at T12 (MCP report tokens).

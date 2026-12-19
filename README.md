@@ -16,12 +16,14 @@ change per task): baseline specs of current behaviour live in
 [`openspec/project.md`](openspec/project.md). `openspec validate --all`
 must pass before committing.
 
-**Status: Task T1 (schema migrations + row-level security) complete.**
-T0 scaffold plus: EF Core model for all 17 tables, InitialCreate migration
-with model-generated RLS predicates, two-login setup script, and a
-Testcontainers RLS suite (runs in CI). No business logic yet — auth is T2,
-tenant-context plumbing is T3, frontend and the Python AI service arrive
-in later tasks (see `docs/task-backlog.md`).
+**Status: Task T2 (authentication + organizations) implemented** under
+OpenSpec change `t2-auth-organizations` (approved 2026-12-20; not yet
+archived — archive after user review / CI verification). Register, login,
+refresh with rotation + reuse detection, logout, create-organization and
+`GET /me` are live in the Api (JWT HS256, framework PBKDF2 hasher, login
+rate limiting, ADR-009 bootstrap paths). Tenant-context plumbing is T3,
+invitations/switching/audit are T4, frontend and the Python AI service
+arrive in later tasks (see `docs/task-backlog.md`).
 
 ## Prerequisites
 
@@ -54,6 +56,14 @@ curl -i http://localhost:5000/api/v1/health/ready
 Every response carries `X-Correlation-Id` (echoed if you send one), and
 logs are structured JSON with `ServiceName` and `CorrelationId`.
 OpenAPI is served in Development at `/openapi/v1.json`.
+
+Auth configuration (`Auth:*`, T2): `Auth:Issuer`, `Auth:Audience`,
+`Auth:AccessTokenMinutes` (15), `Auth:RefreshTokenDays` (7) in
+`appsettings.json`; `Auth:SigningKey` is a secret (at least 32
+characters) supplied via user-secrets/environment locally
+(`Auth__SigningKey`, see `deploy/.env.example`) and Key Vault on Azure —
+never committed. Outside Development the API fails fast without it; in
+Development an ephemeral per-process key is generated if unset.
 
 ## Test
 
@@ -91,15 +101,20 @@ Package versions are pinned centrally in `Directory.Packages.props`;
 `Directory.Build.props` enables nullable reference types and
 warnings-as-errors for every project.
 
-## Verification status (T1, honest)
+## Verification status (T2, honest)
 
 Verified on the development VM (.NET SDK 10.0.405, no Docker available):
 
 - `dotnet build adpilot.sln` — succeeds, 0 warnings / 0 errors.
-- Tests: UnitTests 28/28 (incl. schema/RLS model tests), Specs
-  (Reqnroll) 1/1, IntegrationTests 1 passed + 17 skipped (the RLS suite
-  skips with reason where Docker is absent). Test projects use xunit v3
+- Tests (2026-12-20): UnitTests 48/48 (schema/RLS model tests, T2
+  identity unit + API tests, architecture test), Specs (Reqnroll) 5/5,
+  IntegrationTests 1 passed + 21 skipped (RLS + auth-bootstrap suites
+  skip with reason where Docker is absent). Test projects use xunit v3
   on Microsoft.Testing.Platform (in-process runner).
+- T2 identity API tests run against EF Core SQLite in-memory as a
+  substitute database: they prove endpoint/token/lifecycle logic only
+  and prove NOTHING about SQL Server RLS, SESSION_CONTEXT, or the
+  ADR-009 bootstrap predicates. Those run in CI (Testcontainers).
 - Offline migration proof: `dotnet ef migrations script --idempotent`
   output committed at `deploy/sql/initial-create.sql` — 17 tables,
   composite tenant FKs, named indexes, enum/measure check constraints,
@@ -122,8 +137,8 @@ NOT verified yet (no Docker on the dev VM):
 
 - `docker compose up` end-to-end, SQL Server/Redis health success path.
 - Migration actually applying to SQL Server, RLS enforcement at runtime,
-  and the Testcontainers RLS suite (written; skips locally without
-  Docker, runs in CI).
+  the Testcontainers RLS suite, and the T2 auth-bootstrap paths under
+  real RLS (written; skip locally without Docker, run in CI).
 - GitHub Actions CI run (workflow is written; repo is local-only so far).
 - ELK profile (full wiring is T15).
 

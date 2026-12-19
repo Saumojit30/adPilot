@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Mcp host: composition root. Depends on Infrastructure + Application only. -->
+  <ItemGroup>
+    <ProjectReference Include="..\AdPilot.Infrastructure\AdPilot.Infrastructure.csproj" />
+    <ProjectReference Include="..\AdPilot.Application\AdPilot.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Formatting.Compact" />
+  </ItemGroup>
+</Project>

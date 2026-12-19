@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Application: use cases, DTOs, interfaces. Depends only on Domain. -->
+  <ItemGroup>
+    <ProjectReference Include="..\AdPilot.Domain\AdPilot.Domain.csproj" />
+  </ItemGroup>
+</Project>

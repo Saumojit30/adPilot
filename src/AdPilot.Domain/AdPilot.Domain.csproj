@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domain: entities, value objects, invariants. No package or project references. -->
+</Project>

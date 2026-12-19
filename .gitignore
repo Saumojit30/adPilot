@@ -21,3 +21,6 @@ secrets.json
 # Logs
 *.log
 logs/
+
+# Reqnroll generated code
+*.feature.cs

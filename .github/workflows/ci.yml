@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore adpilot.sln
+
+      - name: Build (warnings as errors)
+        run: dotnet build adpilot.sln --no-restore -warnaserror
+
+      - name: Unit tests
+        run: dotnet test tests/AdPilot.UnitTests --no-build
+
+      - name: BDD specs (Reqnroll)
+        run: dotnet test tests/AdPilot.Specs --no-build
+
+      # GitHub-hosted runners provide Docker, so Testcontainers works here.
+      # From T1 this runs real SQL Server/Redis integration tests (NFR-1, NFR-10).
+      - name: Integration tests (Testcontainers)
+        run: dotnet test tests/AdPilot.IntegrationTests --no-build
+
+      - name: Validate docker compose file
+        env:
+          MSSQL_SA_PASSWORD: "CiOnly_LocalDev1!"
+        run: docker compose -f deploy/docker-compose.yml config --quiet

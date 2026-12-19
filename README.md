@@ -9,6 +9,13 @@ Source of truth: [`docs/prd.md`](docs/prd.md) and the engineering pack in
 `mcp-design.md`, `task-backlog.md`). Requirement IDs (FR/NFR/US/SEC/ADR)
 in code and tests refer to those documents.
 
+Development from T2 onward uses OpenSpec (proposal before code, one
+change per task): baseline specs of current behaviour live in
+[`openspec/specs/`](openspec/specs/), the active change proposal in
+[`openspec/changes/`](openspec/changes/), and project conventions in
+[`openspec/project.md`](openspec/project.md). `openspec validate --all`
+must pass before committing.
+
 **Status: Task T1 (schema migrations + row-level security) complete.**
 T0 scaffold plus: EF Core model for all 17 tables, InitialCreate migration
 with model-generated RLS predicates, two-login setup script, and a

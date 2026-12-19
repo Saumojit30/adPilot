@@ -1,0 +1,39 @@
+schema: spec-driven
+
+context: |
+  AdPilot: multi-tenant ad analytics (Google/Meta/Amazon Ads) deliberately
+  mirroring the DeltaX stack for placement prep. .NET 10 modular monolith
+  (Api/Worker/Mcp hosts), Vue 3 web (T8), Python FastAPI AI service (T13),
+  SQL Server shared-schema multi-tenancy with row-level security, Redis,
+  optional ELK profile. docs/ (prd.md, architecture.md, data-model.md,
+  api-contract.md, mcp-design.md, task-backlog.md) is the source of truth;
+  cite FR/NFR/US/SEC/ADR IDs in proposals, code, and tests.
+  Environment constraint: the development VM has no Docker and no SQL
+  Server, so compose-up, migration application, RLS runtime enforcement,
+  and Testcontainers suites are verified only in GitHub Actions CI (or the
+  user's machine) and must be labelled UNVERIFIED until then. Never fake
+  a verification. Repo is local-only; no push without explicit user say-so.
+
+rules:
+  proposal:
+    - One change per backlog task (T2, T3, ...); proposal before code
+    - State scope in/out explicitly and cite PRD requirement IDs
+    - Surface open decisions with a recommendation; do not silently decide
+    - Include a Threats to validity / risks section
+  design:
+    - State what is verified locally vs CI-only, and how tests run offline
+    - Respect the layering rule (Domain has no dependencies; references point inward)
+    - Tenant identity comes only from verified tokens/session context, never request fields
+  tasks:
+    - Small, independently testable steps; tests first where practical
+    - End with build/test/validate receipts and honest unverified list
+
+operations:
+  apply:
+    guidance:
+      - Run openspec validate --all before committing; it must pass
+      - Report exact test counts; label CI-only verification as unverified
+  archive:
+    guidance:
+      - Archive only when tasks are done and acceptance criteria are met
+      - Fold delta specs into openspec/specs/ and update README status

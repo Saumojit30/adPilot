@@ -89,18 +89,22 @@ warnings-as-errors for every project.
 Verified on the development VM (.NET SDK 10.0.405, no Docker available):
 
 - `dotnet build adpilot.sln` — succeeds, 0 warnings / 0 errors.
-- Tests: UnitTests 25/25 (incl. schema/RLS model tests), Specs
-  (Reqnroll) 1/1, IntegrationTests 1 passed + 9 skipped (the RLS suite
+- Tests: UnitTests 28/28 (incl. schema/RLS model tests), Specs
+  (Reqnroll) 1/1, IntegrationTests 1 passed + 17 skipped (the RLS suite
   skips with reason where Docker is absent). Test projects use xunit v3
   on Microsoft.Testing.Platform (in-process runner).
 - Offline migration proof: `dotnet ef migrations script --idempotent`
   output committed at `deploy/sql/initial-create.sql` — 17 tables,
   composite tenant FKs, named indexes, enum/measure check constraints,
-  and FILTER + BLOCK(insert/update) predicates for all 13 tenant tables,
-  generated from the EF model (`ITenantOwned`), not hand-listed.
-- Membership is deliberately outside RLS (data-model.md ERD places it
-  outside the tenant boundary; RLS there would break login bootstrap).
-  It keeps OrganizationId + composite FKs.
+  and FILTER + BLOCK(insert/update) predicates for all 14 protected
+  tables, generated from the EF model (`ITenantOwned` /
+  `IBridgeTenantOwned`), not hand-listed.
+- Membership has dual-predicate RLS (ADR-009): reads allow the session
+  OrganizationId OR UserId context (login sets UserId only, after
+  password verification, so a user sees exactly their own memberships);
+  writes require the OrganizationId context, so user context alone can
+  never insert/update a membership. Bootstrap writes (org creation,
+  invitation accept) set the org context server-side in T2/T3.
 - API run locally: `/api/v1/health/live` 200; `/api/v1/health/ready` 503
   naming `sqlserver` and `redis` (absent here, failing fast as designed);
   `X-Correlation-Id` generated and echoed; JSON log lines carry

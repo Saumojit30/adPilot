@@ -189,6 +189,14 @@ Each record states the context, the decision and what it costs, so you can defen
 
 - Consequences: deterministic tests and demos. Real-world behavior such as rate limits is untested until real connectors exist.
 
+### ADR-009 Membership dual-predicate row-level security
+
+- Context: Membership is a bridge table (user + organization, agency users belong to many organizations) and login has a chicken-and-egg: minting a token that carries an organization requires reading the user's memberships before any tenant context exists. The data model originally contradicted itself (table list: Tenant=Yes; ERD text: outside the tenant boundary), and T1 initially excluded Membership from RLS. Exclusion leaves the most sensitive table (roles) protected by application checks alone, with no database second barrier.
+
+- Decision: Membership is RLS-protected with a dual predicate. FILTER (reads): OrganizationId matches the session OrganizationId context OR UserId matches the session UserId context; login sets only UserId, after password verification, so a user sees exactly their own memberships, and normal requests set both. BLOCK (insert/update): organization context only — user context alone never permits a write, preventing self-insert as Owner into another organization. Bootstrap writes (organization creation with an app-generated GUID, invitation accept after token validation) set the OrganizationId session context server-side before writing. Discovery is model-driven: bridge entities implement IBridgeTenantOwned, org-only entities ITenantOwned, giving 13 org-only + 1 dual = 14 protected tables.
+
+- Consequences: Membership gets the same defense-in-depth as every other tenant table, and the docs contradiction is resolved in favour of Tenant=Yes with a bridge exception. Costs: one special-case predicate function (fn_MembershipPredicate), a UserId session context that only Membership reads use, slightly more intricate T2/T3 bootstrap paths, and tests for each context combination (user-only, org-only, both, neither). Session context is asserted by the application, so RLS still protects against forgotten filters, not a compromised app — the same caveat as ADR-002.
+
 ## 6. Local runtime
 
 One command, docker compose up, starts everything; ELK sits behind a profile so it costs memory only when you ask for it.

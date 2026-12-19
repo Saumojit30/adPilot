@@ -61,3 +61,6 @@ GO
 IF OBJECT_ID(N'Security.fn_TenantPredicate', N'IF') IS NOT NULL
     GRANT SELECT ON Security.fn_TenantPredicate TO adpilot_app;
 GO
+IF OBJECT_ID(N'Security.fn_MembershipPredicate', N'IF') IS NOT NULL
+    GRANT SELECT ON Security.fn_MembershipPredicate TO adpilot_app;
+GO

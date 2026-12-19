@@ -4,11 +4,11 @@
 
 ## Entity relationship diagram
 
-The database is one shared schema: users and memberships sit outside the tenant boundary, and everything else belongs to exactly one organization.
+The database is one shared schema: users sit outside the tenant boundary, everything else belongs to exactly one organization, and memberships are the one bridge case — they belong to both a user and an organization and get dual-predicate row-level security (ADR-009, see Row-level security below).
 
 entity relationships · 13 core tables
 
-Identity tables are on the top row; ingestion, advertising and intelligence tables sit inside the tenant boundary. DailyCampaignMetric is highlighted because it is the largest table and the one every dashboard and tool reads.
+Identity tables are on the top row; ingestion, advertising and intelligence tables sit inside the tenant boundary, with Membership on the boundary itself (dual-predicate RLS). DailyCampaignMetric is highlighted because it is the largest table and the one every dashboard and tool reads.
 
 ## Tables by area
 
@@ -20,7 +20,7 @@ Identity and access
 | --- | --- | --- | --- |
 | Organization | Is the tenant | Id, Name, ReportingCurrency, Sensitivity, CreatedUtc | Sensitivity is Low, Medium or High |
 | AppUser | No | Id, Email (unique), PasswordHash, DisplayName, CreatedUtc | A user can belong to many organizations |
-| Membership | Yes | UserId, OrganizationId, Role | Unique on (UserId, OrganizationId); Role is Owner, Admin, Analyst or Viewer |
+| Membership | Bridge (dual-predicate RLS, ADR-009) | UserId, OrganizationId, Role | Unique on (UserId, OrganizationId); Role is Owner, Admin, Analyst or Viewer; reads allow org OR user context, writes org context only |
 | Invitation | Yes | Id, OrganizationId, Email, Role, TokenHash, ExpiresUtc, AcceptedUtc | Email delivery is stubbed in v1 |
 | RefreshToken | No | Id, UserId, TokenHash, ExpiresUtc, RevokedUtc, ReplacedById | Rotation chain supports reuse detection |
 | AuditLog | Yes | Id, OrganizationId, UserId, Action, Target, DetailJson, CorrelationId, CreatedUtc | Append only; no update or delete permission |
@@ -97,7 +97,7 @@ CREATE TABLE dbo.DailyCampaignMetric (
 
 ## Row-level security
 
-The application sets the tenant once per connection; SQL Server then filters reads and blocks writes for any tenant table, even if a query forgets its WHERE clause.
+The application sets the tenant once per connection; SQL Server then filters reads and blocks writes for any tenant table, even if a query forgets its WHERE clause. There are 14 protected tables: 13 org-only tables plus Membership, the bridge table, which uses a dual predicate (ADR-009).
 
 CREATE SCHEMA Security;
 GO
@@ -108,22 +108,36 @@ AS RETURN
   SELECT 1 AS Allowed
   WHERE @OrganizationId = TRY_CAST(SESSION_CONTEXT(N'OrganizationId') AS uniqueidentifier);
 GO
+CREATE FUNCTION Security.fn_MembershipPredicate(
+    @OrganizationId uniqueidentifier, @UserId uniqueidentifier)
+RETURNS TABLE
+WITH SCHEMABINDING
+AS RETURN
+  SELECT 1 AS Allowed
+  WHERE @OrganizationId = TRY_CAST(SESSION_CONTEXT(N'OrganizationId') AS uniqueidentifier)
+     OR @UserId = TRY_CAST(SESSION_CONTEXT(N'UserId') AS uniqueidentifier);
+GO
 CREATE SECURITY POLICY Security.TenantPolicy
   ADD FILTER PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.DailyCampaignMetric,
   ADD BLOCK  PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.DailyCampaignMetric AFTER INSERT,
-  ADD BLOCK  PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.DailyCampaignMetric AFTER UPDATE
-  -- repeat the three lines for every table marked Tenant
+  ADD BLOCK  PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.DailyCampaignMetric AFTER UPDATE,
+  -- repeat the three lines above for every org-only tenant table (13 total)
+  ADD FILTER PREDICATE Security.fn_MembershipPredicate(OrganizationId, UserId) ON dbo.Membership,
+  ADD BLOCK  PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.Membership AFTER INSERT,
+  ADD BLOCK  PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.Membership AFTER UPDATE
   WITH (STATE = ON);
+
+Membership is dual-predicate because it is a bridge table (user + organization) and login has a chicken-and-egg: to mint a token carrying an organization, the system must first read the user's memberships, before any tenant context exists. So Membership reads (FILTER) allow the session OrganizationId context OR the session UserId context — login sets only UserId, after password verification, and the user sees exactly their own memberships across organizations; normal requests set both contexts and see the union. Membership writes (BLOCK insert/update) stay org-only: the UserId context alone must never permit a write, or a user could insert themselves into another organization as Owner. Bootstrap writes must therefore set the OrganizationId session context server-side before writing: organization creation (the app generates the new organization's GUID) and invitation accept (after invitation-token validation). With neither context set, Membership returns zero rows and writes are blocked, like every protected table.
 
 How the tenant reaches SQL Server
 
-- A connection interceptor runs sp_set_session_context with key OrganizationId and the value from ITenantContext, read-only, every time a connection opens.
+- A connection interceptor runs sp_set_session_context with key OrganizationId and the value from ITenantContext, read-only, every time a connection opens. Authenticated requests also set key UserId (used only by Membership's dual filter predicate); the login bootstrap path sets UserId only, after password verification.
 
 - Pooled connections are reset by the driver, so a value never leaks to the next request.
 
 - Background jobs loop over organizations and set the context for each one before querying.
 
-- A request with no tenant, such as login, uses a separate narrow code path that touches only non-tenant tables (AppUser, RefreshToken, Organization lookups by membership).
+- A request with no tenant, such as login, uses a separate narrow code path that touches only non-tenant tables (AppUser, RefreshToken) plus Membership under the UserId session context (own memberships only, ADR-009).
 
 Rules for the database login
 
@@ -131,7 +145,7 @@ Rules for the database login
 
 - AuditLog grants INSERT and SELECT only.
 
-- A test connects as the application login, sets organization A, and proves that selecting, updating and inserting organization B rows returns nothing or fails.
+- A test connects as the application login, sets organization A, and proves that selecting, updating and inserting organization B rows returns nothing or fails. Membership tests additionally cover user-context-only reads (own memberships across orgs), the both-contexts union, neither-context zero rows, and user-context-only writes failing.
 
 ## Seed data and seeded anomalies
 

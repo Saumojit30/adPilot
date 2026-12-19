@@ -27,10 +27,11 @@ public sealed class AppUser
 }
 
 /// <summary>
-/// User-to-organization membership with a role. Outside the RLS boundary
-/// (see <see cref="ITenantOwned"/>); composite PK (UserId, OrganizationId).
+/// User-to-organization membership with a role. Bridge entity with
+/// dual-predicate RLS (see <see cref="IBridgeTenantOwned"/>, ADR-009);
+/// composite PK (UserId, OrganizationId).
 /// </summary>
-public sealed class Membership
+public sealed class Membership : IBridgeTenantOwned
 {
     public Guid UserId { get; set; }
     public Guid OrganizationId { get; set; }

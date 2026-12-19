@@ -6,15 +6,36 @@ namespace AdPilot.Domain;
 /// generated from the EF model (data-model.md, NFR-1, ADR-002), so a new
 /// tenant table cannot be forgotten.
 ///
-/// Deliberately NOT tenant-owned: Organization (it IS the tenant), AppUser
-/// and RefreshToken (identity, pre-tenant), and Membership — the ERD in
-/// data-model.md places memberships outside the tenant boundary, and RLS on
-/// Membership would break login bootstrap (memberships must be readable to
-/// discover which organizations a user belongs to, before any tenant context
-/// exists). Membership still carries OrganizationId and composite foreign
-/// keys; it is protected by user-scoped queries in the application layer.
+/// Deliberately NOT tenant-owned: Organization (it IS the tenant) and
+/// AppUser / RefreshToken (identity, pre-tenant). Membership is the one
+/// bridge case — see <see cref="IBridgeTenantOwned"/>.
 /// </summary>
 public interface ITenantOwned
 {
     Guid OrganizationId { get; }
+}
+
+/// <summary>
+/// Marker for bridge entities that belong to both a user and an
+/// organization (today: Membership only). These get dual-predicate RLS
+/// (ADR-009):
+///
+/// - FILTER (reads): a row is visible when its OrganizationId matches the
+///   session OrganizationId context OR its UserId matches the session
+///   UserId context. Login bootstrap sets only the UserId context (after
+///   password verification), so a user sees exactly their own memberships
+///   across organizations before any tenant context exists; normal
+///   requests set both contexts.
+/// - BLOCK (insert/update): organization context only. The UserId context
+///   alone must never permit a write — otherwise a user could insert
+///   themselves into another organization as Owner. Bootstrap writes
+///   (creating an organization, whose GUID the app generates; accepting
+///   an invitation, after token validation) must set the OrganizationId
+///   session context server-side before writing (T2/T3 responsibility).
+///
+/// With neither context set, no rows are visible and writes are blocked.
+/// </summary>
+public interface IBridgeTenantOwned : ITenantOwned
+{
+    Guid UserId { get; }
 }

@@ -596,6 +596,21 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261219191733_InitialCreate'
 )
 BEGIN
+    CREATE FUNCTION Security.fn_MembershipPredicate(
+        @OrganizationId uniqueidentifier, @UserId uniqueidentifier)
+    RETURNS TABLE
+    WITH SCHEMABINDING
+    AS RETURN
+        SELECT 1 AS Allowed
+        WHERE @OrganizationId = TRY_CAST(SESSION_CONTEXT(N'OrganizationId') AS uniqueidentifier)
+           OR @UserId = TRY_CAST(SESSION_CONTEXT(N'UserId') AS uniqueidentifier);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219191733_InitialCreate'
+)
+BEGIN
     CREATE SECURITY POLICY Security.TenantPolicy
         ADD FILTER PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[AdAccount],
         ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[AdAccount] AFTER INSERT,
@@ -635,7 +650,10 @@ BEGIN
         ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[ReportToolCall] AFTER UPDATE,
         ADD FILTER PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[SyncRun],
         ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[SyncRun] AFTER INSERT,
-        ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[SyncRun] AFTER UPDATE
+        ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[SyncRun] AFTER UPDATE,
+        ADD FILTER PREDICATE Security.fn_MembershipPredicate(OrganizationId, UserId) ON dbo.[Membership],
+        ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[Membership] AFTER INSERT,
+        ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[Membership] AFTER UPDATE
         WITH (STATE = ON);
 END;
 
@@ -648,6 +666,7 @@ BEGIN
     BEGIN
         DENY UPDATE, DELETE ON dbo.AuditLog TO adpilot_app;
         GRANT SELECT ON Security.fn_TenantPredicate TO adpilot_app;
+        GRANT SELECT ON Security.fn_MembershipPredicate TO adpilot_app;
     END;
 END;
 

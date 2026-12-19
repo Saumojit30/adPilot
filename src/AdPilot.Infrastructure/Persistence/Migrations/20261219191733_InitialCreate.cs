@@ -618,14 +618,20 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                 table: "SyncRun",
                 columns: new[] { "OrganizationId", "AdAccountId" });
 
-            // Row-level security (T1, NFR-1, ADR-002): tenant table list is
-            // generated from the EF model (ITenantOwned), not hand-listed, so
-            // a new tenant table cannot be forgotten. Each statement is its
-            // own batch (CREATE SCHEMA / CREATE FUNCTION must come first).
+            // Row-level security (T1, NFR-1, ADR-002, ADR-009): protected
+            // table lists are generated from the EF model (ITenantOwned /
+            // IBridgeTenantOwned), not hand-listed, so a new tenant table
+            // cannot be forgotten. Membership is dual-predicate: FILTER
+            // allows org OR user context (login bootstrap), BLOCKs stay
+            // org-only. Each statement is its own batch (CREATE SCHEMA /
+            // CREATE FUNCTION must come first). This migration has never
+            // been applied anywhere, so the dual-predicate change amends
+            // it in place rather than adding a second migration.
             migrationBuilder.Sql(TenantRlsSql.CreateSchemaSql);
             migrationBuilder.Sql(TenantRlsSql.CreatePredicateFunctionSql);
+            migrationBuilder.Sql(TenantRlsSql.CreateMembershipPredicateFunctionSql);
             migrationBuilder.Sql(
-                TenantRlsSql.CreatePolicySql(TenantRlsSql.TenantTablesFromModel()));
+                TenantRlsSql.CreatePolicySql(TenantRlsSql.RlsTablesFromModel()));
             migrationBuilder.Sql(TenantRlsSql.AuditLogGrantSql);
         }
 
@@ -634,7 +640,7 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
         {
             // Drop RLS before the tables it protects (reverse of Up).
             migrationBuilder.Sql(TenantRlsSql.DropPolicySql);
-            migrationBuilder.Sql(TenantRlsSql.DropPredicateFunctionSql);
+            migrationBuilder.Sql(TenantRlsSql.DropPredicateFunctionsSql);
             migrationBuilder.Sql(TenantRlsSql.DropSchemaSql);
 
             migrationBuilder.DropTable(

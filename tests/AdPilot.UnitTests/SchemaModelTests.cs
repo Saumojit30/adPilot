@@ -57,20 +57,32 @@ public sealed class SchemaModelTests
     }
 
     [Fact]
+    public void Protected_tables_are_13_org_only_plus_membership_dual()
+    {
+        // ADR-009: Membership is RLS-protected with a dual predicate, so
+        // discovery yields 13 org-only tables + 1 bridge table = 14.
+        var tables = TenantRlsSql.RlsTables(BuildModel());
+        Assert.Equal(ExpectedTenantTables, tables.TenantTables);
+        Assert.Equal(new[] { "Membership" }, tables.BridgeTables);
+        Assert.Equal(14, tables.ProtectedCount);
+    }
+
+    [Fact]
     public void Identity_tables_are_not_tenant_owned()
     {
-        // Membership sits outside the RLS boundary (data-model.md ERD text;
-        // RLS there would break login bootstrap). See ITenantOwned docs.
         Assert.False(typeof(ITenantOwned).IsAssignableFrom(typeof(Organization)));
         Assert.False(typeof(ITenantOwned).IsAssignableFrom(typeof(AppUser)));
-        Assert.False(typeof(ITenantOwned).IsAssignableFrom(typeof(Membership)));
         Assert.False(typeof(ITenantOwned).IsAssignableFrom(typeof(RefreshToken)));
+        // Membership is the bridge case: tenant-owned, but dual-predicate.
+        Assert.True(typeof(IBridgeTenantOwned).IsAssignableFrom(typeof(Membership)));
+        Assert.True(typeof(ITenantOwned).IsAssignableFrom(typeof(Membership)));
     }
 
     [Fact]
     public void Policy_sql_has_filter_and_both_block_predicates_per_tenant_table()
     {
-        var sql = TenantRlsSql.CreatePolicySql(ExpectedTenantTables);
+        var sql = TenantRlsSql.CreatePolicySql(
+            new RlsTableSet(ExpectedTenantTables, ["Membership"]));
         foreach (var table in ExpectedTenantTables)
         {
             Assert.Contains(
@@ -85,12 +97,69 @@ public sealed class SchemaModelTests
         }
 
         Assert.Contains("WITH (STATE = ON)", sql);
+        // 14 protected tables x (1 FILTER + 2 BLOCK).
+        Assert.Equal(14, CountOccurrences(sql, "ADD FILTER PREDICATE"));
+        Assert.Equal(28, CountOccurrences(sql, "ADD BLOCK PREDICATE"));
     }
 
     [Fact]
-    public void Policy_sql_refuses_an_empty_tenant_table_list()
+    public void Membership_filter_is_dual_but_blocks_are_org_only()
     {
-        Assert.Throws<ArgumentException>(() => TenantRlsSql.CreatePolicySql([]));
+        var sql = TenantRlsSql.CreatePolicySql(
+            new RlsTableSet(ExpectedTenantTables, ["Membership"]));
+        // Reads: org context OR user context (login bootstrap, ADR-009).
+        Assert.Contains(
+            "ADD FILTER PREDICATE Security.fn_MembershipPredicate(OrganizationId, UserId) " +
+            "ON dbo.[Membership]",
+            sql);
+        // Writes: org context only — user context alone never writes.
+        Assert.Contains(
+            "ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) " +
+            "ON dbo.[Membership] AFTER INSERT",
+            sql);
+        Assert.Contains(
+            "ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) " +
+            "ON dbo.[Membership] AFTER UPDATE",
+            sql);
+        // The dual function must never guard a write, on any table.
+        Assert.DoesNotContain(
+            "ADD BLOCK PREDICATE Security.fn_MembershipPredicate", sql);
+        Assert.Equal(1, CountOccurrences(sql, "fn_MembershipPredicate"));
+    }
+
+    [Fact]
+    public void Membership_predicate_function_is_dual_and_null_safe()
+    {
+        var sql = TenantRlsSql.CreateMembershipPredicateFunctionSql;
+        Assert.Contains("WITH SCHEMABINDING", sql);
+        Assert.Contains(
+            "@OrganizationId = TRY_CAST(SESSION_CONTEXT(N'OrganizationId') " +
+            "AS uniqueidentifier)",
+            sql);
+        Assert.Contains(
+            "@UserId = TRY_CAST(SESSION_CONTEXT(N'UserId') AS uniqueidentifier)",
+            sql);
+        Assert.Contains(" OR ", sql);
+    }
+
+    [Fact]
+    public void Policy_sql_refuses_an_empty_protected_table_list()
+    {
+        Assert.Throws<ArgumentException>(
+            () => TenantRlsSql.CreatePolicySql(new RlsTableSet([], [])));
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+
+        return count;
     }
 
     [Fact]

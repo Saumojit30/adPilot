@@ -30,10 +30,11 @@ public sealed class RowLevelSecurityTests(SqlServerFixture fixture)
         var policies = await SqlServerFixture.ScalarIntAsync(connection,
             "SELECT COUNT(*) FROM sys.security_policies WHERE name = 'TenantPolicy'");
         Assert.Equal(1, policies);
-        // FILTER + BLOCK(insert) + BLOCK(update) for each of 13 tenant tables.
+        // FILTER + BLOCK(insert) + BLOCK(update) for each of the 14
+        // protected tables (13 org-only + Membership dual, ADR-009).
         var predicates = await SqlServerFixture.ScalarIntAsync(connection,
             "SELECT COUNT(*) FROM sys.security_predicates");
-        Assert.Equal(39, predicates);
+        Assert.Equal(42, predicates);
     }
 
     [Fact]
@@ -144,6 +145,135 @@ public sealed class RowLevelSecurityTests(SqlServerFixture fixture)
             "INSERT INTO dbo.AuditLog (Id, OrganizationId, Action, Target, CreatedUtc) " +
             "VALUES (NEWID(), @org, 'test', 'rls-suite', SYSUTCDATETIME())",
             ("@org", SqlServerFixture.OrgA));
+    }
+
+    // --- Membership dual-predicate RLS (ADR-009) ---------------------------
+    // Seed: SeedUser in orgs A+B, OtherUser in B only, OrgAUser in A only.
+
+    [Fact]
+    public async Task Membership_user_context_only_sees_own_memberships_across_orgs()
+    {
+        RequireDatabase();
+        // Login bootstrap: UserId context only, no tenant context yet.
+        await using var connection = await fixture.OpenAppConnectionAsync(
+            null, SqlServerFixture.SeedUser);
+        var total = await SqlServerFixture.ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM dbo.Membership");
+        Assert.Equal(2, total);
+        var others = await SqlServerFixture.ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM dbo.Membership WHERE UserId <> @user",
+            ("@user", SqlServerFixture.SeedUser));
+        Assert.Equal(0, others);
+    }
+
+    [Fact]
+    public async Task Membership_org_context_only_sees_that_orgs_members()
+    {
+        RequireDatabase();
+        await using var connection =
+            await fixture.OpenAppConnectionAsync(SqlServerFixture.OrgA);
+        var total = await SqlServerFixture.ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM dbo.Membership");
+        Assert.Equal(2, total);
+        var orgB = await SqlServerFixture.ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM dbo.Membership WHERE OrganizationId = @org",
+            ("@org", SqlServerFixture.OrgB));
+        Assert.Equal(0, orgB);
+    }
+
+    [Fact]
+    public async Task Membership_both_contexts_see_the_union()
+    {
+        RequireDatabase();
+        // Org A context + OtherUser (member of B only): sees org A's
+        // members plus own org B row, but not SeedUser's org B row.
+        await using var connection = await fixture.OpenAppConnectionAsync(
+            SqlServerFixture.OrgA, SqlServerFixture.OtherUser);
+        var total = await SqlServerFixture.ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM dbo.Membership");
+        Assert.Equal(3, total);
+        var seedInB = await SqlServerFixture.ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM dbo.Membership " +
+            "WHERE UserId = @user AND OrganizationId = @org",
+            ("@user", SqlServerFixture.SeedUser),
+            ("@org", SqlServerFixture.OrgB));
+        Assert.Equal(0, seedInB);
+    }
+
+    [Fact]
+    public async Task Membership_no_context_sees_zero_rows()
+    {
+        RequireDatabase();
+        await using var connection = await fixture.OpenAppConnectionAsync(null);
+        var total = await SqlServerFixture.ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM dbo.Membership");
+        Assert.Equal(0, total);
+    }
+
+    [Fact]
+    public async Task Membership_insert_with_user_context_only_fails()
+    {
+        RequireDatabase();
+        // User context alone must never write (self-insert as Owner).
+        await using var connection = await fixture.OpenAppConnectionAsync(
+            null, SqlServerFixture.OtherUser);
+        await Assert.ThrowsAsync<SqlException>(() =>
+            SqlServerFixture.ExecuteOnAsync(connection,
+                "INSERT INTO dbo.Membership (UserId, OrganizationId, Role) " +
+                "VALUES (@user, @org, 'Owner')",
+                ("@user", SqlServerFixture.OtherUser),
+                ("@org", SqlServerFixture.OrgA)));
+    }
+
+    [Fact]
+    public async Task Membership_insert_with_matching_org_context_succeeds()
+    {
+        RequireDatabase();
+        // Fresh org (app-generated GUID, as in org creation) so shared
+        // seed counts are untouched whatever order tests run in.
+        var orgId = Guid.NewGuid();
+        await SqlServerFixture.ExecuteAsync(fixture.MigratorConnectionString,
+            "INSERT INTO dbo.Organization " +
+            "(Id, Name, ReportingCurrency, Sensitivity, CreatedUtc) VALUES " +
+            "(@org, 'Bootstrap Org', 'INR', 'Medium', SYSUTCDATETIME())",
+            ("@org", orgId));
+        await using var connection = await fixture.OpenAppConnectionAsync(orgId);
+        await SqlServerFixture.ExecuteOnAsync(connection,
+            "INSERT INTO dbo.Membership (UserId, OrganizationId, Role) " +
+            "VALUES (@user, @org, 'Owner')",
+            ("@user", SqlServerFixture.OtherUser),
+            ("@org", orgId));
+        var total = await SqlServerFixture.ScalarIntAsync(connection,
+            "SELECT COUNT(*) FROM dbo.Membership");
+        Assert.Equal(1, total);
+    }
+
+    [Fact]
+    public async Task Membership_insert_into_other_org_under_org_context_fails()
+    {
+        RequireDatabase();
+        await using var connection =
+            await fixture.OpenAppConnectionAsync(SqlServerFixture.OrgA);
+        await Assert.ThrowsAsync<SqlException>(() =>
+            SqlServerFixture.ExecuteOnAsync(connection,
+                "INSERT INTO dbo.Membership (UserId, OrganizationId, Role) " +
+                "VALUES (@user, @org, 'Viewer')",
+                ("@user", SqlServerFixture.OrgAUser),
+                ("@org", SqlServerFixture.OrgB)));
+    }
+
+    [Fact]
+    public async Task Membership_update_role_with_user_context_only_fails()
+    {
+        RequireDatabase();
+        await using var connection = await fixture.OpenAppConnectionAsync(
+            null, SqlServerFixture.SeedUser);
+        await Assert.ThrowsAsync<SqlException>(() =>
+            SqlServerFixture.ExecuteOnAsync(connection,
+                "UPDATE dbo.Membership SET Role = 'Owner' " +
+                "WHERE UserId = @user AND OrganizationId = @org",
+                ("@user", SqlServerFixture.SeedUser),
+                ("@org", SqlServerFixture.OrgB)));
     }
 
     [Fact]

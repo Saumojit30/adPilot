@@ -23,12 +23,24 @@ public sealed class SqlServerFixture : IAsyncLifetime
     public static readonly Guid OrgA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     public static readonly Guid OrgB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
-    /// <summary>Every RLS-protected table (ITenantOwned), for looped assertions.</summary>
+    // Membership seed (ADR-009): SeedUser belongs to both orgs (agency
+    // case), OtherUser to org B only, OrgAUser to org A only.
+    public static readonly Guid SeedUser =
+        Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+    public static readonly Guid OtherUser =
+        Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+    public static readonly Guid OrgAUser =
+        Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+
+    /// <summary>
+    /// Every RLS-protected table (13 org-only ITenantOwned + Membership
+    /// dual-predicate), for looped assertions.
+    /// </summary>
     public static readonly string[] TenantTables =
     [
         "AdAccount", "Anomaly", "AuditLog", "BudgetChannelLimit", "BudgetPlan",
-        "Campaign", "DailyCampaignMetric", "Invitation", "RawIngestion",
-        "Recommendation", "Report", "ReportToolCall", "SyncRun",
+        "Campaign", "DailyCampaignMetric", "Invitation", "Membership",
+        "RawIngestion", "Recommendation", "Report", "ReportToolCall", "SyncRun",
     ];
 
     private MsSqlContainer? _container;
@@ -92,22 +104,38 @@ public sealed class SqlServerFixture : IAsyncLifetime
         }
     }
 
-    /// <summary>Opens an app-login connection, optionally pinned to a tenant.</summary>
-    public async Task<SqlConnection> OpenAppConnectionAsync(Guid? organizationId)
+    /// <summary>
+    /// Opens an app-login connection, optionally pinned to a tenant
+    /// (OrganizationId context) and/or a user (UserId context, the login
+    /// bootstrap path for Membership's dual predicate, ADR-009).
+    /// </summary>
+    public async Task<SqlConnection> OpenAppConnectionAsync(
+        Guid? organizationId, Guid? userId = null)
     {
         var connection = new SqlConnection(AppConnectionString);
         await connection.OpenAsync();
         if (organizationId is not null)
         {
-            await using var command = new SqlCommand(
-                "EXEC sp_set_session_context @key = N'OrganizationId', " +
-                "@value = @org, @read_only = 1;",
-                connection);
-            command.Parameters.AddWithValue("@org", organizationId.Value);
-            await command.ExecuteNonQueryAsync();
+            await SetSessionContextAsync(connection, "OrganizationId", organizationId.Value);
+        }
+
+        if (userId is not null)
+        {
+            await SetSessionContextAsync(connection, "UserId", userId.Value);
         }
 
         return connection;
+    }
+
+    private static async Task SetSessionContextAsync(
+        SqlConnection connection, string key, Guid value)
+    {
+        await using var command = new SqlCommand(
+            "EXEC sp_set_session_context @key = @key, @value = @value, @read_only = 1;",
+            connection);
+        command.Parameters.AddWithValue("@key", key);
+        command.Parameters.AddWithValue("@value", value);
+        await command.ExecuteNonQueryAsync();
     }
 
     public static async Task ExecuteAsync(
@@ -209,6 +237,17 @@ public sealed class SqlServerFixture : IAsyncLifetime
                 """;
             await ExecuteAsync(MigratorConnectionString, sql);
         }
+
+        // Memberships (dual-predicate RLS, ADR-009), seeded as migrator.
+        await ExecuteAsync(MigratorConnectionString,
+            "INSERT INTO dbo.AppUser (Id, Email, PasswordHash, DisplayName, CreatedUtc) VALUES " +
+            $"('{OtherUser}', 'other@example.com', 'hash', 'Other User', SYSUTCDATETIME()), " +
+            $"('{OrgAUser}', 'orga@example.com', 'hash', 'Org A User', SYSUTCDATETIME()); " +
+            "INSERT INTO dbo.Membership (UserId, OrganizationId, Role) VALUES " +
+            $"('{SeedUser}', '{OrgA}', 'Owner'), " +
+            $"('{SeedUser}', '{OrgB}', 'Analyst'), " +
+            $"('{OtherUser}', '{OrgB}', 'Viewer'), " +
+            $"('{OrgAUser}', '{OrgA}', 'Viewer');");
     }
 
     private static string FindRepoRoot()

@@ -1,0 +1,180 @@
+<!-- Exported faithfully from AdPilotEngineeringPack.docx (2026-12-20), api-contract tab. Requirement IDs preserved. -->
+
+# API contract
+
+## Conventions
+
+The contract is REST over JSON; the machine-readable version is generated as openapi.yaml from the code and compared against this tab in review.
+
+| Topic | Rule |
+| --- | --- |
+| Base path | /api/v1; breaking changes get /api/v2 |
+| Authentication | Authorization: Bearer access token on everything except /auth/register, /auth/login, /auth/refresh and /health |
+| Tenant | Never in the path, query or body. It comes from the token; POST /auth/switch-organization returns a new token for another organization |
+| Naming | JSON in camelCase; plural nouns; actions that are not CRUD are sub-resources such as /anomalies/{id}/dismiss |
+| Dates | ISO 8601: yyyy-MM-dd for dates, UTC with Z for timestamps; from and to are inclusive; the range may not exceed 366 days |
+| Money | Object with amount (decimal string) and currency, never a float |
+| Pagination | page (from 1) and pageSize (default 25, maximum 100); response envelope has items, page, pageSize, total |
+| Sorting and filters | sort=field or sort=-field; filters are plain query parameters such as channel=meta |
+| Correlation | Client may send X-Correlation-Id; the API returns it on every response |
+| Errors | application/problem+json with type, title, status, detail, code, correlationId, and errors for field problems |
+| Status codes | 200, 201 with Location, 202 for queued work, 204, 400 validation, 401 unauthenticated, 403 forbidden or wrong tenant, 404 not found in this tenant, 409 conflict, 429 rate limited |
+| Not found versus forbidden | A resource that belongs to another tenant returns 404, never 403, so existence is not revealed |
+
+Roles. In the catalogue, V = Viewer, A = Analyst, D = Admin, O = Owner; a role includes every role to its left, so A means Analyst and above.
+
+## Endpoint catalogue
+
+Identity and organizations (M1)
+
+| Method and path | Role | Purpose | PRD |
+| --- | --- | --- | --- |
+| POST /auth/register | Public | Create a user | FR-1.1 |
+| POST /auth/login | Public | Return access and refresh tokens | FR-1.1 |
+| POST /auth/refresh | Public | Rotate the refresh token, return new tokens | FR-1.1 |
+| POST /auth/logout | V | Revoke the current refresh token | FR-1.1 |
+| POST /auth/switch-organization | V | Return a token for another organization the user belongs to | FR-1.4 |
+| GET /me | V | Current user, active organization, role, all memberships | FR-1.4 |
+| POST /organizations | Authenticated | Create an organization; caller becomes Owner | FR-1.2 |
+| GET /organizations/current | V | Active organization settings | FR-1.2 |
+| PATCH /organizations/current | D | Change name, reporting currency, anomaly sensitivity | FR-5.4 |
+| GET /organizations/current/members | D | List members | FR-1.3 |
+| POST /organizations/current/invitations | D | Invite by email with a role | FR-1.3 |
+| POST /invitations/{token}/accept | Authenticated | Join an organization | FR-1.3 |
+| PATCH /organizations/current/members/{userId} | O | Change a member’s role | FR-1.3 |
+| DELETE /organizations/current/members/{userId} | O | Remove a member | FR-1.3 |
+| GET /audit-logs | D | Filterable audit trail | FR-1.6 |
+
+Ad accounts and sync (M2, M3)
+
+| Method and path | Role | Purpose | PRD |
+| --- | --- | --- | --- |
+| GET /ad-accounts | V | List accounts with connection health | FR-2.4 |
+| POST /ad-accounts | D | Connect an account (channel, external id, credential) | FR-2.1 |
+| DELETE /ad-accounts/{id} | D | Disconnect; data is kept unless purge=true | FR-2.1 |
+| POST /ad-accounts/{id}/sync | D | Queue a sync or backfill for from and to; returns 202 | FR-3.1 |
+| GET /ad-accounts/{id}/sync-runs | D | Recent runs with status and errors | FR-3.5 |
+
+Analytics (M4)
+
+| Method and path | Role | Purpose | PRD |
+| --- | --- | --- | --- |
+| GET /analytics/overview | V | Totals and change versus the previous period; params from, to | FR-4.1 |
+| GET /analytics/trend | V | Daily series; params from, to, metric, groupBy=none or channel | FR-4.2 |
+| GET /analytics/channels | V | One row per channel with the same totals | FR-4.3 |
+| GET /analytics/campaigns | V | Paged campaign table; filters channel, status, search; sort | FR-4.3 |
+| GET /analytics/campaigns/{id}/daily | V | Daily metrics for one campaign | FR-4.4 |
+| GET /analytics/export | V | CSV of the current table view | FR-4.5 |
+
+Anomalies (M5)
+
+| Method and path | Role | Purpose | PRD |
+| --- | --- | --- | --- |
+| GET /anomalies | V | Paged list; filters status, severity, from, to | FR-5.2 |
+| POST /anomalies/{id}/acknowledge | A | Mark as seen | FR-5.3 |
+| POST /anomalies/{id}/snooze | A | Hide until a given date | FR-5.3 |
+| POST /anomalies/{id}/dismiss | A | Mark as a false positive | FR-5.3 |
+
+Reports (M6) and budgets (M7)
+
+| Method and path | Role | Purpose | PRD |
+| --- | --- | --- | --- |
+| POST /reports | A | Queue a report from prompt, from, to; returns 202 and the report id | FR-6.3 |
+| GET /reports | V | History | FR-6.5 |
+| GET /reports/{id} | V | Status and content; poll until Completed or Failed | FR-6.3 |
+| GET /reports/{id}/tool-calls | A | The tool-call log behind the citations | FR-6.4 |
+| GET /reports/{id}/export | V | format=md or pdf | FR-6.5 |
+| GET and PUT /budgets/current | D | Total budget and per-channel limits | FR-7.1 |
+| GET /recommendations | V | Pending and decided | FR-7.2 |
+| POST /recommendations/{id}/accept or reject | A | Record the decision; nothing is applied automatically | FR-7.3 |
+
+Operations
+
+| Method and path | Role | Purpose |
+| --- | --- | --- |
+| GET /health/live | Public | Process is up |
+| GET /health/ready | Public | SQL Server and Redis reachable |
+
+## Request and response examples
+
+These examples fix field names and shapes, so frontend and backend can be built independently. Values are illustrative.
+
+POST /auth/login
+
+// request
+{ "email": "priya@example.com", "password": "Str0ng!pass" }
+
+// 200 response
+{
+  "accessToken": "eyJ...",
+  "refreshToken": "r_9f2c...",
+  "expiresInSeconds": 900,
+  "user": { "id": "b1f5...", "email": "priya@example.com", "displayName": "Priya" },
+  "activeOrganization": { "id": "3c9a...", "name": "Acme Retail", "role": "Analyst" },
+  "memberships": [ { "organizationId": "3c9a...", "name": "Acme Retail", "role": "Analyst" } ]
+}
+
+GET /analytics/overview?from=2026-12-01&to=2026-12-07
+
+{
+  "range": { "from": "2026-12-01", "to": "2026-12-07" },
+  "previousRange": { "from": "2026-11-24", "to": "2026-11-30" },
+  "currency": "INR",
+  "asOfUtc": "2026-12-08T02:10:00Z",
+  "totals": {
+    "spend":       { "value": "412350.00", "previous": "380100.00", "changePct": 8.49 },
+    "conversions": { "value": "1284",      "previous": "1310",      "changePct": -1.98 },
+    "roas":        { "value": "3.42",      "previous": "3.71",      "changePct": -7.82 },
+    "cpa":         { "value": "321.14",    "previous": "290.15",    "changePct": 10.68 }
+  },
+  "byChannel": [
+    { "channel": "google", "spend": "220000.00", "conversions": "700", "roas": "3.9", "cpa": "314.29" },
+    { "channel": "meta",   "spend": "192350.00", "conversions": "584", "roas": "2.9", "cpa": "329.37" }
+  ],
+  "lastSyncUtc": "2026-12-08T01:45:00Z",
+  "isStale": false
+}
+
+GET /anomalies?status=Open (one item)
+
+{
+  "id": "a7d1...",
+  "campaignId": "c42e...",
+  "campaignName": "Brand Search",
+  "channel": "google",
+  "metric": "spend",
+  "metricDate": "2026-12-07",
+  "observed": "18900.00",
+  "expected": "6100.00",
+  "severity": "High",
+  "status": "Open",
+  "explanation": "Spend was 3.1 times the 14-day median of 6,100.00 (robust score 7.4)."
+}
+
+POST /reports then GET /reports/{id}
+
+// POST request
+{ "prompt": "Summarize last week and tell me where to move budget", "from": "2026-12-01", "to": "2026-12-07" }
+
+// 202 response
+{ "id": "e5b0...", "status": "Queued" }
+
+// GET when finished
+{
+  "id": "e5b0...", "status": "Completed",
+  "contentMarkdown": "## Summary\nSpend rose 8.5% [tc:1] ...",
+  "citations": [ { "toolCallId": "1", "toolName": "get_performance_summary" } ],
+  "modelName": "configured-model-id", "promptVersion": "report-v1"
+}
+
+Error (any endpoint)
+
+{
+  "type": "https://adpilot.dev/problems/validation",
+  "title": "Validation failed",
+  "status": 400,
+  "code": "validation.failed",
+  "detail": "One or more fields are invalid.",
+  "correlationId": "0f6b...",
+  "errors": { "to": ["Date range may not exceed 366 days."] }
+}

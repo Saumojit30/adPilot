@@ -1,0 +1,23 @@
+# .NET build output
+bin/
+obj/
+out/
+TestResults/
+*.user
+*.suo
+
+# Secrets / local config
+.env
+**/.env
+appsettings.Local.json
+secrets.json
+
+# IDE / OS
+.vs/
+.idea/
+.vscode/
+.DS_Store
+
+# Logs
+*.log
+logs/

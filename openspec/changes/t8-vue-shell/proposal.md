@@ -1,7 +1,12 @@
 # T8 — Vue shell: login, org switch, guards, API client
 
-Status: DRAFT proposal, planning only. Awaiting user approval of
-the six decisions in design.md §11. Backlog task T8 in
+Status: IMPLEMENTED 2026-12-20, not archived. All six decisions
+approved (recommendations) and recorded RESOLVED in design.md §11.
+Local verification: Vitest 16/16, lint clean (parseFloat ban proven
+to fail), vue-tsc + vite build clean, backend UnitTests 304/304,
+Specs 23/23, Integration 1 passed + 44 skipped. Compose/nginx
+serving and Playwright real-stack smoke are CI-only, UNVERIFIED
+until the push covering this change is green. Backlog task T8 in
 `docs/task-backlog.md` (depends on T4; FR-1.4; done when "Login
 and switching work against the real API"). T0–T3
 done/archived/CI-verified; T4+T5 CI-verified (run 50648709822),

@@ -225,7 +225,19 @@ yet), password reset (not in docs), org settings UI,
 chart library, PWA/offline, i18n. Backend changes: none,
 except decision 6 option (a).
 
-## 11. Open decisions
+## 11. Decisions — RESOLVED 2026-12-20 (all recommendations approved)
+
+1. Token storage: (a) access memory + refresh sessionStorage.
+2. UI/CSS: (a) custom CSS design tokens, no library.
+3. API types: (a) hand-written for shell surface.
+4. E2E: (a) Playwright smoke in CI vs compose + seeded users.
+5. Prod serving: (a) nginx container same-origin.
+6. Permission source: (a) additive `permissions[]` on
+   AuthResponse/CreateOrganizationResponse/MeResponse.
+
+Original options preserved below for the record.
+
+### Options as proposed
 
 1. **Token storage.** (a) Access in memory + refresh in
    `sessionStorage` *(recommended)*: survives reload within
@@ -263,3 +275,22 @@ except decision 6 option (a).
    matrix test already exists server-side. (b) Mirror the
    role→permission map in TypeScript: zero backend change,
    silent drift risk every future task.
+
+## 12. Implementation verification (2026-12-20, local)
+
+- Web: `npm ci` lockfile committed; Vitest **16/16** (guard matrix,
+  single-flight refresh parallel-401, refresh-failure logout, switch
+  purge/epoch, token console-absence, login field errors/429/generic
+  credentials, money formatting, permission nav); ESLint clean with
+  `parseFloat` ban proven capable of failing (temporary probe file);
+  `vue-tsc --noEmit` clean; `vite build` clean (114 kB main chunk).
+- Backend (decision 6 only): build 0 warnings/errors, UnitTests
+  **304/304** (permissions assertions added to existing identity API
+  tests), Specs **23/23**, Integration **1 passed + 44 skipped**
+  (DockerUnavailable, unchanged).
+- Dev-server smoke: Vite serves shell + `/login` 200 locally;
+  proxied `/api` returns 500 here because no Api is running on this
+  VM — labelled honestly, not a real-API claim.
+- UNVERIFIED until CI: compose web image + nginx proxy/CSP/SPA
+  fallback, Playwright login/switch against the seeded real stack,
+  web CI job on Node 22. MSW evidence proves client logic only.

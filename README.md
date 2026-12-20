@@ -5,10 +5,10 @@
 [![CI](https://github.com/Saumojit30/adPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Saumojit30/adPilot/actions/workflows/ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![SQL Server 2022](https://img.shields.io/badge/SQL%20Server-2022-CC2927)
-![Vue 3 planned](https://img.shields.io/badge/Vue%203-planned-42B883)
+![Vue 3](https://img.shields.io/badge/Vue%203-shell-42B883)
 ![Python FastAPI planned](https://img.shields.io/badge/FastAPI-planned-009688)
 
-> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived**. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented and CI-verified** (run 50648709822), awaiting archive after review. **T6 (normalizer, idempotent ingestion, sync worker) is implemented and CI-verified** (run 50658275939), awaiting archive. **T7 (analytics API + Redis cache) is implemented** under its approved OpenSpec change and locally verified; its CI-only Testcontainers items (SQL aggregation values, real Redis) await the next push. Everything from T8 onward is planned, not built, and is labelled as such throughout this README.
+> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived**. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented and CI-verified** (run 50648709822), awaiting archive after review. **T6 (normalizer, idempotent ingestion, sync worker) is implemented and CI-verified** (run 50658275939), awaiting archive. **T7 (analytics API + Redis cache) is implemented and CI-verified** (run 50660377935), awaiting archive. **T8 (Vue shell: login, org switch, guards, API client) is implemented** under its approved OpenSpec change and locally verified (Vitest/MSW + build); compose/nginx serving and the Playwright real-stack smoke await CI on the next push. Everything from T9 onward is planned, not built, and is labelled as such throughout this README.
 
 ## Overview
 
@@ -31,7 +31,7 @@ Agencies and in-house teams run campaigns across Google, Meta, and Amazon, each 
 
 | Capability | Task |
 | --- | --- |
-| Vue 3 dashboard (login, org switch, charts, alerts) | T8/T9/T11 |
+| Vue 3 dashboard pages, charts, alerts screen | T9/T11 |
 | Statistical anomaly detection + alerts API | T10 |
 | MCP tool server with per-tenant token validation | T12 |
 | Python FastAPI AI service (number-validated reports) | T13/T14 |
@@ -45,7 +45,7 @@ Dashed nodes are planned components that do not exist in code yet.
 ```mermaid
 flowchart TB
     subgraph clients["Clients"]
-        VUE["Vue 3 dashboard<br/>(planned, T8/T9)"]
+        VUE["Vue 3 shell (T8)<br/>dashboard planned T9"]
         API_C["API consumers"]
     end
 
@@ -117,7 +117,7 @@ Known limits are documented honestly in the specs: session context is applicatio
 | Cache | Redis | Built (T7 aggregate cache, fail-open) |
 | Auth | JWT HS256 access tokens, rotating hashed refresh tokens, PBKDF2 password hashing | Built |
 | Logging | Serilog structured JSON, correlation IDs | Built |
-| Frontend | Vue 3 + TypeScript + Vite + Pinia | Planned (T8) |
+| Frontend | Vue 3 + TypeScript + Vite + Pinia + Vue Router, custom CSS tokens | Shell built (T8); pages T9/T11/T14 |
 | AI service | Python FastAPI, MCP client, LLM adapter, number validator | Planned (T13) |
 | Log aggregation | Elasticsearch / Logstash / Kibana (Compose profile) | Planned, unverified (T15) |
 | Tests | xunit v3, Reqnroll BDD, Testcontainers (real SQL Server) | Built, run in CI |
@@ -167,6 +167,7 @@ docker compose -f deploy/docker-compose.yml up --build
 | API health (live) | http://localhost:5000/api/v1/health/live |
 | API readiness (SQL Server + Redis) | http://localhost:5000/api/v1/health/ready |
 | MCP health | http://localhost:5100/health/live |
+| Web shell (Vue SPA, same-origin API proxy) | http://localhost:8080 |
 | SQL Server | localhost:1433 |
 | Redis | localhost:6379 |
 
@@ -190,6 +191,23 @@ Readiness will correctly report 503 naming the missing dependencies:
 dotnet run --project src/AdPilot.Api
 curl -i http://localhost:5000/api/v1/health/live
 curl -i http://localhost:5000/api/v1/health/ready
+```
+
+## Web shell (T8)
+
+`web/` is Vue 3 + TypeScript + Vite + Pinia + Vue Router, custom CSS
+design tokens (light/dark), no component library. The browser always
+calls the API same-origin under `/api/v1`: Vite dev proxy locally,
+nginx reverse proxy in Compose (host port 8080) — no CORS anywhere.
+Access token is memory-only; refresh token lives in `sessionStorage`
+with single-flight refresh (rotation + reuse-revocation server-side).
+
+```bash
+cd web
+npm ci
+npm run dev        # http://localhost:5173, proxies /api -> localhost:5000
+npm test           # Vitest + MSW (client logic only)
+npm run build      # vue-tsc + vite build
 ```
 
 ## Development
@@ -235,7 +253,7 @@ Local identity/tenant API tests run against EF Core SQLite in-memory as a substi
 | T5 | Connector interface, mock connectors, seed generator | ✅ Implemented, CI-verified, awaiting archive |
 | T6 | Normalizer, idempotent upsert, SyncRun, worker job | ✅ Implemented, CI-verified, awaiting archive |
 | T7 | Analytics API with Redis cache | ✅ Implemented, awaiting CI + archive |
-| T8 | Vue shell: login, org switch, guards, API client | Planned |
+| T8 | Vue shell: login, org switch, guards, API client | ✅ Implemented, locally verified; compose/Playwright CI pending push |
 | T9 | Vue dashboard pages | Planned |
 | T10 | Anomaly detector + alerts API | Planned |
 | T11 | Vue alerts screen | Planned |

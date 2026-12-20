@@ -11,6 +11,7 @@ using AdPilot.Infrastructure.Connectors;
 using AdPilot.Infrastructure.HealthChecks;
 using AdPilot.Infrastructure.Seed;
 using AdPilot.Infrastructure.Identity;
+using AdPilot.Infrastructure.Ingestion;
 using AdPilot.Infrastructure.MembershipAccess;
 using AdPilot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -40,6 +41,7 @@ builder.Host.UseSerilog((_, _, config) => config
 builder.Services.AddAdPilotPersistence(builder.Configuration);
 builder.Services.AddAdPilotApplication();
 builder.Services.AddAdPilotMembershipAccess();
+builder.Services.AddAdPilotIngestion(builder.Configuration);
 // T5 connectors + credential encryption (fail-fast key outside
 // Development) and the production-guarded demo seeder.
 var credentialOptions = builder.Services.AddAdPilotConnectors(

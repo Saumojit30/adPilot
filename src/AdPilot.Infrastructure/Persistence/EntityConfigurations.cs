@@ -249,6 +249,12 @@ public sealed class SyncRunConfiguration : IEntityTypeConfiguration<SyncRun>
         builder.Property(e => e.StartedUtc).HasColumnType("datetime2");
         builder.Property(e => e.FinishedUtc).HasColumnType("datetime2");
         builder.Property(e => e.Error).HasMaxLength(1000);
+        // T6: one active (Queued/Running) run per account — the race
+        // backstop behind idempotent queueing + conditional claim.
+        builder.HasIndex(e => e.AdAccountId)
+            .IsUnique()
+            .HasFilter("[Status] IN ('Queued', 'Running')")
+            .HasDatabaseName("UX_SyncRun_ActivePerAccount");
         builder.HasOne(e => e.AdAccount).WithMany()
             .HasForeignKey(e => new { e.OrganizationId, e.AdAccountId })
             .HasPrincipalKey(e => new { e.OrganizationId, e.Id })

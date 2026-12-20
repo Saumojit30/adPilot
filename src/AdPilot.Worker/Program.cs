@@ -1,12 +1,14 @@
 using AdPilot.Application.Tenancy;
 using AdPilot.Infrastructure.Connectors;
+using AdPilot.Infrastructure.Ingestion;
+using AdPilot.Infrastructure.MembershipAccess;
 using AdPilot.Infrastructure.Persistence;
 using AdPilot.Worker;
 using Serilog;
 using Serilog.Formatting.Compact;
 
-// Worker host. T3 registers persistence + tenant services; sync,
-// anomaly and optimizer jobs arrive in T6/T10/T16. Job contract
+// Worker host. T6 adds the sync loop (anomaly/optimizer jobs arrive
+// in T10/T16). Job contract
 // (design §10): loop organizations, fresh DI scope per org,
 // BeginOrganization(orgId) before resolving the DbContext, dispose
 // both per iteration — proven by the per-org job-shape unit test.
@@ -34,7 +36,10 @@ try
             "Development key; stored credentials will not decrypt " +
             "across restarts or hosts.");
     }
-    builder.Services.AddHostedService<WorkerHeartbeatService>();
+    // Audit writer for sync lifecycle rows (fail-closed, T4 rule).
+    builder.Services.AddAdPilotMembershipAccess();
+    builder.Services.AddAdPilotIngestion(builder.Configuration);
+    builder.Services.AddHostedService<SyncWorkerService>();
     var host = builder.Build();
     await host.RunAsync();
 }

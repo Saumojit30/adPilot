@@ -17,6 +17,7 @@ public static class Permissions
 {
     public const string AdAccountsRead = "adaccounts.read";
     public const string AdAccountsWrite = "adaccounts.write";
+    public const string AdAccountsSync = "adaccounts.sync";
     public const string OrganizationsCurrentRead = "organizations.current.read";
     public const string MembersRead = "members.read";
     public const string InvitationsManage = "invitations.manage";
@@ -29,6 +30,7 @@ public static class Permissions
     [
         AdAccountsRead,
         AdAccountsWrite,
+        AdAccountsSync,
         OrganizationsCurrentRead,
         MembersRead,
         InvitationsManage,
@@ -43,14 +45,17 @@ public static class Permissions
             [Role.Viewer] = [AdAccountsRead, OrganizationsCurrentRead],
             [Role.Analyst] = [AdAccountsRead, OrganizationsCurrentRead],
             // T5: adaccounts.write Admin+ (FR-2.1/US-2; Analyst 403).
+            // T6: adaccounts.sync Admin+ (catalogue role D, decision 3).
             [Role.Admin] =
             [
-                AdAccountsRead, AdAccountsWrite, OrganizationsCurrentRead,
+                AdAccountsRead, AdAccountsWrite, AdAccountsSync,
+                OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead,
             ],
             [Role.Owner] =
             [
-                AdAccountsRead, AdAccountsWrite, OrganizationsCurrentRead,
+                AdAccountsRead, AdAccountsWrite, AdAccountsSync,
+                OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead,
                 MembersRoleChange, MembersRemove,
             ],

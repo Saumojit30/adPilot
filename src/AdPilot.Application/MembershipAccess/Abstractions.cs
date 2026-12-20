@@ -26,6 +26,12 @@ public static class AuditActions
     // adaccount.connected reserved in T4, written from T5 (FR-1.6).
     public const string AdAccountConnected = "adaccount.connected";
     public const string AdAccountDisconnected = "adaccount.disconnected";
+
+    // T6 sync lifecycle (FR-3.1/FR-3.5): requested actor is the caller
+    // or system (scheduled); succeeded/failed actor is system.
+    public const string AdAccountSyncRequested = "adaccount.sync_requested";
+    public const string AdAccountSyncSucceeded = "adaccount.sync_succeeded";
+    public const string AdAccountSyncFailed = "adaccount.sync_failed";
     public const string ReportToolCalled = "report.tool_called";
 }
 

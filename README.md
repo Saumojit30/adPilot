@@ -8,13 +8,13 @@
 ![Vue 3 planned](https://img.shields.io/badge/Vue%203-planned-42B883)
 ![Python FastAPI planned](https://img.shields.io/badge/FastAPI-planned-009688)
 
-> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived** — scaffold, schema + row-level security, authentication + organizations, and tenant-context isolation plumbing. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented** under their approved OpenSpec changes, locally verified; their CI-only Testcontainers items await the next push, and archiving follows CI + review. Everything from T6 onward is planned, not built, and is labelled as such throughout this README.
+> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived**. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented and CI-verified** (run 50648709822), awaiting archive after review. **T6 (normalizer, idempotent ingestion, sync worker) is implemented** under its approved OpenSpec change and locally verified; its CI-only Testcontainers items await the next push. Everything from T7 onward is planned, not built, and is labelled as such throughout this README.
 
 ## Overview
 
 Agencies and in-house teams run campaigns across Google, Meta, and Amazon, each with its own API, field names, and currency conventions. AdPilot connects those accounts per organization (tenant), normalizes daily campaign metrics into one schema, and serves analytics, anomaly alerts, and AI-written reports on top — with tenant isolation enforced at two independent barriers so one organization's data can never surface in another's dashboard, cache, or AI report.
 
-### Built today (T0–T5)
+### Built today (T0–T6)
 
 - **Modular monolith** — six .NET projects with a strict inward dependency rule, enforced by an architecture test that fails the build on a forbidden reference.
 - **Schema + row-level security** — 17-table EF Core model, composite tenant foreign keys, and model-generated SQL Server RLS (FILTER + BLOCK predicates) over all 14 protected tables.
@@ -23,13 +23,13 @@ Agencies and in-house teams run campaigns across Google, Meta, and Amazon, each 
 - **Tenant-context plumbing** — tenant identity comes only from validated token claims or explicit job scopes, never from request body/query/headers; EF Core global query filters, SaveChanges stamp/reject rules, a session-context connection interceptor (read-only, explicit NULL when absent, so pooled connections cannot leak tenants), and one guarded raw-SQL door (`TenantScopedSql`).
 - **Roles, invitations, switching, audit (T4)** — full role→permission matrix (Owner/Admin/Analyst/Viewer) with an ungated-endpoint scan; hashed, expiring, single-use email invitations (Admin ceiling: only an Owner invites an Owner; v1 delivery stub returns the accept link to the inviter, token never logged); org switching with membership re-validation and denied attempts audited under the caller's org; refresh chains record the active organization and re-validate membership/role (role staleness bounded by the 15-minute access-token life); last-Owner protection; append-only audit log written in the same transaction as each security action (fail-closed).
 - **Connectors, mocks, seed (T5)** — one `IChannelConnector` contract (pagination, cancellation, typed auth/rate-limit/transient errors) with three deterministic mock connectors emitting platform-native shapes (Google `cost_micros`, Meta spend + actions, Amazon cents/attributed sales); shared seeded generator (SHA-256 seed derivation, own PRNG, 6 campaigns × 60 days, weekend dip, the 3 seeded anomalies at pinned offsets plus must-not-alert controls); connect/disconnect endpoints (`adaccounts.write`, Admin+) with credentials stored only as AES-256-GCM ciphertext bound to the account row and never returned or logged; idempotent, production-guarded demo seed (Orgs A/B/C — metrics materialize via T6 sync, not direct seeding).
+- **Ingestion + normalization (T6)** — pure per-channel normalizers (Google micros÷1,000,000, Amazon cents÷100, Meta spend string + purchase-action-only extraction, decimal money, ratios never stored); FX rate stamped per row (reporting = spend × rate; missing pair fails the sync visibly, never a silent 1); idempotent upsert on the natural key in one transaction per run (backfill twice = same rows, same values); raw payloads stored per page before normalization, replayable, purged after 30 days; manual sync queue (202, idempotent double-queue, `adaccounts.sync` Admin+) plus Worker hourly tick with per-org tenant scopes, 60-day backfill, 3-day incremental overlap, bounded retry honouring `RetryAfter`, auth/decrypt failure marking the account Error with scheduled skip, and connection health (`lastSyncUtc` = last success) maintained. Seeded anomalies survive normalization with exact canonical values, pinned by tests for T10.
 - **Cross-cutting** — Serilog structured JSON logs with correlation IDs, RFC 9457 problem details with stable error codes, health/readiness endpoints, OpenAPI in Development, Docker Compose stack, GitHub Actions CI with Testcontainers integration tests against real SQL Server.
 
 ### Planned (not built yet)
 
 | Capability | Task |
 | --- | --- |
-| Normalizer, idempotent ingestion, sync worker | T6 |
 | Analytics API + Redis cache | T7 |
 | Vue 3 dashboard (login, org switch, charts, alerts) | T8/T9/T11 |
 | Statistical anomaly detection + alerts API | T10 |
@@ -84,14 +84,14 @@ flowchart TB
     MCP --> INFRA
     INFRA --> SQL
     INFRA --> REDIS
-    WORKER -.->|"sync (planned)"| ADS
+    WORKER -->|"sync"| ADS
     API -.->|"report request (planned)"| AI
     AI -.->|"MCP tools, tenant-scoped token (planned)"| MCP
     API -.->|"JSON logs"| ELK
     WORKER -.->|"JSON logs"| ELK
 
     classDef planned stroke-dasharray: 5 5,fill:#f6f8fa,color:#57606a;
-    class VUE,ADS,AI,ELK planned;
+    class VUE,AI,ELK planned;
 ```
 
 Dependency rule: references point inward only — `Api`/`Worker`/`Mcp` → `Infrastructure` + `Application` → `Domain` → nothing. A unit test parses every project file and fails the build on a forbidden reference.
@@ -132,7 +132,7 @@ openspec/
   specs/                        baseline specs: foundation, identity,
                                 tenancy-rls, tenant-context
   changes/                      active change proposals
-  changes/archive/              completed changes (T2, T3); T4/T5 active
+  changes/archive/              completed changes (T2, T3); T4/T5/T6 active
 src/
   AdPilot.Domain/               entities/invariants; no dependencies
   AdPilot.Application/          use cases, DTOs, interfaces
@@ -178,7 +178,7 @@ docker compose -f deploy/docker-compose.yml --profile elk up
 
 Every response carries an `X-Correlation-Id` (echoed if you send one); logs are structured JSON with service name and correlation ID. OpenAPI is served in Development at `/openapi/v1.json`.
 
-Demo seed (optional, Development only): set `ADPILOT_SEED_ENABLED=true` in `deploy/.env` (or run the Api with `--seed`) to create Orgs A/B/C with known dev-only password `AdPilot!Demo2026` (e.g. `a-owner@adpilot.local`) and connected mock ad accounts. The seeder is idempotent and refuses to run outside Development without an explicit override; campaign/metric rows arrive with the T6 sync, not the seed.
+Demo seed (optional, Development only): set `ADPILOT_SEED_ENABLED=true` in `deploy/.env` (or run the Api with `--seed`) to create Orgs A/B/C with known dev-only password `AdPilot!Demo2026` (e.g. `a-owner@adpilot.local`) and connected mock ad accounts. The seeder is idempotent and refuses to run outside Development without an explicit override; campaign/metric rows arrive when the Worker syncs the seeded accounts (hourly tick, or queue a manual sync), not from the seed itself.
 
 Auth secrets: `Auth:SigningKey` (≥ 32 characters) comes from environment/user-secrets (`Auth__SigningKey`, see `deploy/.env.example`) and is never committed. Outside Development the API fails fast without it; in Development an ephemeral per-process key is generated if unset. Ad-account credentials are encrypted at rest with AES-256-GCM; the key (`ADPILOT_CREDENTIAL_ENCRYPTION_KEY`, base64 32 bytes, shared by Api and Worker) follows the same fail-fast/ephemeral-Development rule. No secrets are committed anywhere in this repo; local credentials live in the git-ignored `deploy/.env`.
 
@@ -211,13 +211,13 @@ Package versions are pinned centrally in `Directory.Packages.props`; nullable re
 
 | Claim | Status | Evidence |
 | --- | --- | --- |
-| Build, unit tests, BDD specs | ✅ Verified | CI + local: build 0 warnings/errors; UnitTests 216/216, Specs 15/15 locally (2026-12-20, T5) |
+| Build, unit tests, BDD specs | ✅ Verified | CI + local: build 0 warnings/errors; UnitTests 256/256, Specs 18/18 locally (2026-12-20, T6) |
 | Migration applies to real SQL Server | ✅ CI-verified | [Run 50643723645](https://github.com/Saumojit30/adPilot/actions/runs/50643723645), commit `11f8e86` |
 | RLS enforcement incl. dual-predicate Membership | ✅ CI-verified | Testcontainers integration step, same run |
 | Pooled-connection tenant leak, `IgnoreQueryFilters` backstop, session-context read-only | ✅ CI-verified | Testcontainers integration step, same run |
 | `docker compose up` end-to-end + readiness | ✅ CI-verified | compose-smoke job, same run |
-| T4 accept-under-RLS, audit append-only, filtered index, last-Owner race | ⚠️ CI-pending | Testcontainers tests written; verified on next push |
-| T5 connect/disconnect/purge under RLS, unique-index race, seed on SQL Server, audit grant | ⚠️ CI-pending | Testcontainers tests written (35 skipped locally total, DockerUnavailable); verified on next push |
+| T4/T5 runtime (accept-under-RLS, audit grant, races, seed on SQL Server) | ✅ CI-verified | [Run 50648709822](https://github.com/Saumojit30/adPilot/actions/runs/50648709822), commit `96617da` |
+| T6 upsert/claim/index under RLS, concurrent queue, migration, audit grant, worker loop | ⚠️ CI-pending | Testcontainers tests written (40 skipped locally total, DockerUnavailable); verified on next push |
 | ELK profile | ⚠️ Unverified | Full wiring is T15 |
 
 Local identity/tenant API tests run against EF Core SQLite in-memory as a substitute database: they prove endpoint, token, and filter logic only, and prove nothing about SQL Server RLS — that proof comes from the CI Testcontainers suite.
@@ -230,9 +230,9 @@ Local identity/tenant API tests run against EF Core SQLite in-memory as a substi
 | T1 | Schema migrations + row-level security | ✅ Done |
 | T2 | Register, login, refresh, create organization | ✅ Done, archived |
 | T3 | Tenant context, EF filter, session context | ✅ Done, archived |
-| T4 | Roles, invitations, switch organization, audit | ✅ Implemented, awaiting CI + archive |
-| T5 | Connector interface, mock connectors, seed generator | ✅ Implemented, awaiting CI + archive |
-| T6 | Normalizer, idempotent upsert, SyncRun, worker job | Planned |
+| T4 | Roles, invitations, switch organization, audit | ✅ Implemented, CI-verified, awaiting archive |
+| T5 | Connector interface, mock connectors, seed generator | ✅ Implemented, CI-verified, awaiting archive |
+| T6 | Normalizer, idempotent upsert, SyncRun, worker job | ✅ Implemented, awaiting CI + archive |
 | T7 | Analytics API with Redis cache | Planned |
 | T8 | Vue shell: login, org switch, guards, API client | Planned |
 | T9 | Vue dashboard pages | Planned |

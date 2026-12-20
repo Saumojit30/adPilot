@@ -68,7 +68,21 @@ reconnect/credential-rotation path (201, same account id). A bad
 platform credential returns 400 `adaccount.credential_rejected`;
 disconnecting an already-disconnected account returns 409
 `adaccount.already_disconnected` (purge of a disconnected account is
-allowed). `lastSyncUtc` stays null until the first T6 sync.
+allowed). `lastSyncUtc` stays null until the first successful T6 sync.
+
+Sync semantics (T6): `POST /ad-accounts/{id}/sync` (Admin+,
+`adaccounts.sync`) queues a run and returns 202 with the SyncRun;
+queueing while a run is Queued/Running returns that same run
+(idempotent). Body `{from?, to?}` inclusive, both or neither,
+≤366 days; neither resolves to a 60-day first backfill ending
+yesterday or an incremental window with 3-day overlap. A
+Disconnected account returns 409 `adaccount.not_connected`;
+cross-tenant ids return the identical 404. `GET
+/ad-accounts/{id}/sync-runs` (Admin+) lists runs newest first in
+the paged envelope. The Worker executes queued runs and schedules
+daily syncs (hourly tick, due after 24h, Error accounts skipped);
+`lastSyncUtc` means last *success* and `lastError` carries the
+latest failure (FR-2.4).
 
 Analytics (M4)
 

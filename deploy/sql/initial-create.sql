@@ -749,3 +749,40 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220161818_T6IngestionNormalization'
+)
+BEGIN
+    ALTER TABLE [SyncRun] DROP CONSTRAINT [CK_SyncRun_Status];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220161818_T6IngestionNormalization'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UX_SyncRun_ActivePerAccount] ON [SyncRun] ([AdAccountId]) WHERE [Status] IN (''Queued'', ''Running'')');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220161818_T6IngestionNormalization'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [SyncRun] ADD CONSTRAINT [CK_SyncRun_Status] CHECK ([Status] IN (''Queued'', ''Running'', ''Succeeded'', ''Failed''))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220161818_T6IngestionNormalization'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220161818_T6IngestionNormalization', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

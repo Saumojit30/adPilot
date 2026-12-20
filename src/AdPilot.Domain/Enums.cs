@@ -40,6 +40,7 @@ public enum AdAccountStatus
 /// <summary>Sync run state (FR-3.5).</summary>
 public enum SyncRunStatus
 {
+    Queued,
     Running,
     Succeeded,
     Failed,

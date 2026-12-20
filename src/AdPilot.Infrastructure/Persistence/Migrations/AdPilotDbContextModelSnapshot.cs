@@ -855,6 +855,11 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("OrganizationId", "Id")
                         .HasName("AK_SyncRun_OrganizationId_Id");
 
+                    b.HasIndex("AdAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SyncRun_ActivePerAccount")
+                        .HasFilter("[Status] IN ('Queued', 'Running')");
+
                     b.HasIndex("OrganizationId", "AdAccountId");
 
                     b.ToTable("SyncRun", null, t =>
@@ -863,7 +868,7 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_SyncRun_RowsUpserted", "[RowsUpserted] >= 0");
 
-                            t.HasCheckConstraint("CK_SyncRun_Status", "[Status] IN ('Running', 'Succeeded', 'Failed')");
+                            t.HasCheckConstraint("CK_SyncRun_Status", "[Status] IN ('Queued', 'Running', 'Succeeded', 'Failed')");
                         });
                 });
 

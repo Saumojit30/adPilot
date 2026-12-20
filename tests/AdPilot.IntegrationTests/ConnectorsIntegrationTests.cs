@@ -13,6 +13,9 @@ using AdPilot.Infrastructure.Persistence;
 using AdPilot.Infrastructure.Seed;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace AdPilot.IntegrationTests;
@@ -213,6 +216,94 @@ public sealed class ConnectorsIntegrationTests(SqlServerFixture fixture)
         Assert.True(await SqlServerFixture.ScalarIntAsync(connection,
             "SELECT COUNT(*) FROM dbo.AdAccount " +
             "WHERE ExternalAccountId IN ('seed-org-a-google','seed-org-a-meta')") >= 2);
+    }
+
+    /// <summary>
+    /// Regression (CI run 50667019942): compose first boot with
+    /// Seed:Enabled — schema not yet applied when seeding starts
+    /// (startup migration timed out/failed transiently under
+    /// load). Seed must retry, re-apply migrations via the startup
+    /// path, and succeed instead of exiting before readiness.
+    /// </summary>
+    [Fact]
+    public async Task Seed_on_fresh_database_self_heals_via_migration_reapply()
+    {
+        RequireDatabase();
+        var ct = TestContext.Current.CancellationToken;
+        var freshDb = $"AdPilotSeedFresh{Guid.NewGuid():N}"[..40];
+        var fresh = new SqlConnectionStringBuilder(
+            fixture.MigratorConnectionString)
+        {
+            InitialCatalog = freshDb,
+        };
+        var master = new SqlConnectionStringBuilder(
+            fixture.MigratorConnectionString)
+        {
+            InitialCatalog = "master",
+        };
+        await SqlServerFixture.ExecuteAsync(
+            master.ConnectionString, $"CREATE DATABASE [{freshDb}];");
+        try
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Database:ApplyMigrationsOnStartup"] = "true",
+                    ["ConnectionStrings:SqlServerMigrator"] =
+                        fresh.ConnectionString,
+                })
+                .Build();
+            await using var services =
+                new ServiceCollection().BuildServiceProvider();
+
+            var attempts = 0;
+            var report = await SeedStartupRetry.RunAsync(
+                async attemptCt =>
+                {
+                    attempts++;
+                    // Fresh context per attempt, as Program.cs does
+                    // with a fresh DI scope. Connection is the
+                    // migrator/sa login, mirroring compose.
+                    var tenant = new AmbientTenantContext();
+                    var options = new DbContextOptionsBuilder<AdPilotDbContext>()
+                        .UseSqlServer(fresh.ConnectionString)
+                        .Options;
+                    await using var db = new AdPilotDbContext(options, tenant);
+                    var seeder = new DemoSeeder(
+                        db,
+                        new EfUserStore(db),
+                        new FrameworkPasswordHasher(),
+                        new MembershipBootstrapQueries(db, tenant),
+                        tenant,
+                        Protector(),
+                        new EfAuditWriter(db, TimeProvider.System),
+                        new SeedOptions(
+                            Enabled: true, AllowNonDevelopment: false,
+                            IsDevelopment: true),
+                        TimeProvider.System);
+                    return await seeder.RunAsync(attemptCt);
+                },
+                retryCt => services.ApplyMigrationsIfEnabledAsync(
+                    configuration, NullLogger.Instance, retryCt),
+                NullLogger.Instance,
+                delay: TimeSpan.Zero,
+                cancellationToken: ct);
+
+            // First attempt hits the missing schema; the retry,
+            // after migration re-apply, seeds the full dataset.
+            Assert.True(attempts >= 2,
+                $"expected a retry after missing schema, got {attempts} attempt(s)");
+            Assert.Equal(3, report.OrganizationsCreated);
+            Assert.Equal(4, report.UsersCreated);
+            Assert.Equal(6, report.AdAccountsCreated);
+        }
+        finally
+        {
+            await SqlServerFixture.ExecuteAsync(
+                master.ConnectionString,
+                $"ALTER DATABASE [{freshDb}] SET SINGLE_USER " +
+                $"WITH ROLLBACK IMMEDIATE; DROP DATABASE [{freshDb}];");
+        }
     }
 
     [Fact]

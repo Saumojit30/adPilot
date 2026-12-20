@@ -75,7 +75,11 @@ public static class PersistenceServiceCollectionExtensions
                 .Options;
             await using var context = new AdPilotDbContext(options);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromMinutes(2));
+            // 5 min: first boot under compose load (image builds,
+            // SQL Server cold start) can exceed 2 min; a timeout
+            // here leaves seed-on-startup facing a missing schema
+            // (CI run 50667019942).
+            timeout.CancelAfter(TimeSpan.FromMinutes(5));
             await context.Database.MigrateAsync(timeout.Token);
             logger.LogInformation("Database migrations applied (migrator login).");
         }

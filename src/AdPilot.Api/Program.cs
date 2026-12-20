@@ -134,9 +134,10 @@ var app = builder.Build();
 
 // Opt-in only (Database:ApplyMigrationsOnStartup + migrator connection
 // string); failure logs and startup continues, readiness reports 503.
+var migrationLogger = app.Services.GetRequiredService<ILoggerFactory>()
+    .CreateLogger("AdPilot.Api.Migrations");
 await app.Services.ApplyMigrationsIfEnabledAsync(
-    app.Configuration,
-    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AdPilot.Api.Migrations"));
+    app.Configuration, migrationLogger);
 
 if (credentialOptions.IsEphemeral)
 {
@@ -153,9 +154,23 @@ if (credentialOptions.IsEphemeral)
 // explicit override, loudly.
 if (args.Contains("--seed") || seedOptions.Enabled)
 {
-    using var seedScope = app.Services.CreateScope();
-    var seeder = seedScope.ServiceProvider.GetRequiredService<ISeedService>();
-    var report = await seeder.RunAsync(CancellationToken.None);
+    // Bounded retry on transient SQL failure (CI run 50667019942):
+    // a timed-out/failed first-boot migration must not kill the
+    // process before app.Run. Fresh scope per attempt; migrations
+    // re-applied before each retry; exhausting retries throws —
+    // seed was explicitly enabled, never serve unseeded silently.
+    var report = await SeedStartupRetry.RunAsync(
+        async ct =>
+        {
+            using var seedScope = app.Services.CreateScope();
+            var seeder = seedScope.ServiceProvider
+                .GetRequiredService<ISeedService>();
+            return await seeder.RunAsync(ct);
+        },
+        ct => app.Services.ApplyMigrationsIfEnabledAsync(
+            app.Configuration, migrationLogger, ct),
+        app.Logger,
+        cancellationToken: CancellationToken.None);
     app.Logger.LogInformation(
         "Seed complete: orgs +{OrgsCreated}/{OrgsExisting} existing, " +
         "users +{UsersCreated}/{UsersExisting}, memberships " +

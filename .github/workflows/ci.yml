@@ -155,9 +155,13 @@ jobs:
           npx playwright install --with-deps chromium
           npm run test:e2e
 
-      - name: Dump compose logs on failure
+      - name: Dump compose state + logs on failure
         if: failure()
-        run: docker compose -f deploy/docker-compose.yml logs --no-color
+        run: |
+          # ps -a first: exited-vs-unhealthy is the first question
+          # when readiness never answers (run 50667019942).
+          docker compose -f deploy/docker-compose.yml ps -a
+          docker compose -f deploy/docker-compose.yml logs --no-color
 
       - name: Compose down
         if: always()

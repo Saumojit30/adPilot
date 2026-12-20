@@ -10,7 +10,7 @@ The contract is REST over JSON; the machine-readable version is generated as ope
 | --- | --- |
 | Base path | /api/v1; breaking changes get /api/v2 |
 | Authentication | Authorization: Bearer access token on everything except /auth/register, /auth/login, /auth/refresh and /health |
-| Tenant | Never in the path, query or body. It comes from the token; POST /auth/switch-organization returns a new token for another organization |
+| Tenant | Never in the path, query or body. It comes from the token; POST /auth/switch-organization (body: organizationId + refreshToken, the single allow-listed tenant-naming request, re-validated against membership) returns a new token pair for another organization |
 | Naming | JSON in camelCase; plural nouns; actions that are not CRUD are sub-resources such as /anomalies/{id}/dismiss |
 | Dates | ISO 8601: yyyy-MM-dd for dates, UTC with Z for timestamps; from and to are inclusive; the range may not exceed 366 days |
 | Money | Object with amount (decimal string) and currency, never a float |
@@ -40,6 +40,9 @@ Identity and organizations (M1)
 | PATCH /organizations/current | D | Change name, reporting currency, anomaly sensitivity | FR-5.4 |
 | GET /organizations/current/members | D | List members | FR-1.3 |
 | POST /organizations/current/invitations | D | Invite by email with a role | FR-1.3 |
+| GET /organizations/current/invitations | D | List pending invitations (T4 addition) | FR-1.3 |
+| POST /organizations/current/invitations/{id}/resend | D | Resend invitation, rotating the token (T4 addition) | FR-1.3 |
+| DELETE /organizations/current/invitations/{id} | D | Revoke a pending invitation (T4 addition) | FR-1.3 |
 | POST /invitations/{token}/accept | Authenticated | Join an organization | FR-1.3 |
 | PATCH /organizations/current/members/{userId} | O | Change a member’s role | FR-1.3 |
 | DELETE /organizations/current/members/{userId} | O | Remove a member | FR-1.3 |

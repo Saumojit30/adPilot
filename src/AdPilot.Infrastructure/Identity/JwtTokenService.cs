@@ -49,14 +49,20 @@ public sealed class JwtTokenService(AuthOptions options, TimeProvider clock) : I
         return new JsonWebTokenHandler().CreateToken(descriptor);
     }
 
-    public (string PlainText, string Hash) GenerateRefreshToken()
+    public (string PlainText, string Hash) GenerateRefreshToken() =>
+        GenerateOpaqueToken();
+
+    public string HashRefreshToken(string plainText) =>
+        HashOpaqueToken(plainText);
+
+    public (string PlainText, string Hash) GenerateOpaqueToken()
     {
         // 256-bit random, base64url for transport; only the hash is stored.
         var plainText = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
-        return (plainText, HashRefreshToken(plainText));
+        return (plainText, HashOpaqueToken(plainText));
     }
 
-    public string HashRefreshToken(string plainText) =>
+    public string HashOpaqueToken(string plainText) =>
         Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(plainText))).ToLowerInvariant();
 }

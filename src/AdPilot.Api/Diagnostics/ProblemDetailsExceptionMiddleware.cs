@@ -22,7 +22,8 @@ public sealed class ProblemDetailsExceptionMiddleware(
                 ? value as string
                 : null;
             logger.LogError(ex, "Unhandled exception for {Method} {Path}",
-                context.Request.Method, context.Request.Path);
+                context.Request.Method,
+                LogRedaction.RedactPath(context.Request.Path.Value ?? string.Empty));
 
             if (context.Response.HasStarted)
             {

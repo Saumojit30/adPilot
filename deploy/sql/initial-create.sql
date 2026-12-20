@@ -682,3 +682,70 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220154019_T4RolesInvitationsAudit'
+)
+BEGIN
+    ALTER TABLE [RefreshToken] ADD [OrganizationId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220154019_T4RolesInvitationsAudit'
+)
+BEGIN
+    ALTER TABLE [Invitation] ADD [InvitedByUserId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220154019_T4RolesInvitationsAudit'
+)
+BEGIN
+    ALTER TABLE [Invitation] ADD [RevokedUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220154019_T4RolesInvitationsAudit'
+)
+BEGIN
+    CREATE TABLE [InvitationTokenIndex] (
+        [TokenHash] nvarchar(128) NOT NULL,
+        [InvitationId] uniqueidentifier NOT NULL,
+        [OrganizationId] uniqueidentifier NOT NULL,
+        [ExpiresUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_InvitationTokenIndex] PRIMARY KEY ([TokenHash])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220154019_T4RolesInvitationsAudit'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UX_Invitation_Pending] ON [Invitation] ([OrganizationId], [Email]) WHERE [AcceptedUtc] IS NULL AND [RevokedUtc] IS NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220154019_T4RolesInvitationsAudit'
+)
+BEGIN
+    CREATE INDEX [IX_InvitationTokenIndex_InvitationId] ON [InvitationTokenIndex] ([InvitationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220154019_T4RolesInvitationsAudit'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220154019_T4RolesInvitationsAudit', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

@@ -4,21 +4,53 @@ namespace AdPilot.Application.Tenancy;
 
 /// <summary>
 /// Permission constants + static role→permission map (architecture §3,
-/// FR-1.5; T3 decision 3: minimal scaffolding — only permissions
-/// existing endpoints need; T4 adds member/invitation/switch/audit).
-/// Controllers declare a permission, never a role.
+/// FR-1.5). T3 built minimal scaffolding (adaccounts.read only); T4
+/// completes the matrix for every endpoint existing through T4
+/// (design §2, matching the api-contract role column exactly:
+/// Viewer &lt; Analyst &lt; Admin &lt; Owner, a role includes every role
+/// to its left). Controllers declare a permission, never a role.
+/// Future tasks add one constant + map entries + a matrix test row.
+/// Analyst gains no T4 permission — its distinguishing permissions
+/// arrive with T10/T13/T16.
 /// </summary>
 public static class Permissions
 {
     public const string AdAccountsRead = "adaccounts.read";
+    public const string OrganizationsCurrentRead = "organizations.current.read";
+    public const string MembersRead = "members.read";
+    public const string InvitationsManage = "invitations.manage";
+    public const string MembersRoleChange = "members.role.change";
+    public const string MembersRemove = "members.remove";
+    public const string AuditRead = "audit.read";
+
+    /// <summary>Every permission, for policy registration and matrix tests.</summary>
+    public static readonly IReadOnlyList<string> All =
+    [
+        AdAccountsRead,
+        OrganizationsCurrentRead,
+        MembersRead,
+        InvitationsManage,
+        MembersRoleChange,
+        MembersRemove,
+        AuditRead,
+    ];
 
     private static readonly IReadOnlyDictionary<Role, string[]> Map =
         new Dictionary<Role, string[]>
         {
-            [Role.Viewer] = [AdAccountsRead],
-            [Role.Analyst] = [AdAccountsRead],
-            [Role.Admin] = [AdAccountsRead],
-            [Role.Owner] = [AdAccountsRead],
+            [Role.Viewer] = [AdAccountsRead, OrganizationsCurrentRead],
+            [Role.Analyst] = [AdAccountsRead, OrganizationsCurrentRead],
+            [Role.Admin] =
+            [
+                AdAccountsRead, OrganizationsCurrentRead,
+                MembersRead, InvitationsManage, AuditRead,
+            ],
+            [Role.Owner] =
+            [
+                AdAccountsRead, OrganizationsCurrentRead,
+                MembersRead, InvitationsManage, AuditRead,
+                MembersRoleChange, MembersRemove,
+            ],
         };
 
     public static bool IsGranted(Role? role, string permission) =>

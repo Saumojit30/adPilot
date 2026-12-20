@@ -50,6 +50,14 @@ public interface ITokenService
     (string PlainText, string Hash) GenerateRefreshToken();
 
     string HashRefreshToken(string plainText);
+
+    /// <summary>
+    /// 256-bit random opaque token for invitation links (T4); same
+    /// generation/hashing as refresh tokens, only the hash is stored.
+    /// </summary>
+    (string PlainText, string Hash) GenerateOpaqueToken();
+
+    string HashOpaqueToken(string plainText);
 }
 
 public interface IUserStore
@@ -81,11 +89,52 @@ public interface IRefreshTokenStore
 
     /// <summary>Revokes a token and every token descended from it via ReplacedById.</summary>
     Task RevokeChainAsync(RefreshToken start, DateTime nowUtc, CancellationToken ct);
+
+    /// <summary>
+    /// Revokes every live refresh token of a user (member removal,
+    /// T4 design §5: forcing re-login everywhere is the safe failure).
+    /// </summary>
+    Task RevokeAllForUserAsync(Guid userId, DateTime nowUtc, CancellationToken ct);
+}
+
+/// <summary>Invitation as the accept path needs it, read under org context.</summary>
+public sealed record InvitationAcceptInfo(
+    Guid InvitationId,
+    Guid OrganizationId,
+    string Email,
+    Role Role,
+    DateTime ExpiresUtc,
+    DateTime? AcceptedUtc,
+    DateTime? RevokedUtc);
+
+public enum AcceptInvitationOutcome
+{
+    Accepted,
+    NotFound,
+    AlreadyAccepted,
+    Expired,
+    EmailMismatch,
+    AlreadyMember,
 }
 
 /// <summary>
-/// The two ADR-009 bootstrap paths, narrow and named. T3 kept the
-/// helper narrow (design §5); generalisation deferred to T4.
+/// Everything the accept transaction needs. The audit entries are built
+/// by the use case; the bootstrap writes exactly one of them inside the
+/// accept transaction (accepted) or the denial transaction
+/// (email-mismatch), never both.
+/// </summary>
+public sealed record AcceptInvitationCommand(
+    string TokenHash,
+    Guid CallerUserId,
+    string CallerEmail,
+    DateTime NowUtc,
+    MembershipAccess.AuditEntry AcceptedAudit,
+    MembershipAccess.AuditEntry DeniedAudit);
+
+/// <summary>
+/// The ADR-009 bootstrap paths, narrow and named. T3 kept the helper
+/// narrow; T4 adds exactly the invitation-accept pair (design §7) and
+/// nothing else — no generalisation into a context-free data door.
 /// </summary>
 public interface IMembershipBootstrap
 {
@@ -104,4 +153,24 @@ public interface IMembershipBootstrap
     /// </summary>
     Task CreateOrganizationWithOwnerAsync(
         Organization organization, Guid ownerUserId, CancellationToken ct);
+
+    /// <summary>
+    /// Accept lookup (T4 design §7): resolves the token hash through the
+    /// non-tenant InvitationTokenIndex, then re-reads the real Invitation
+    /// row under a server-set OrganizationId session context. Null when
+    /// the hash is unknown/revoked-and-purged (indistinguishable).
+    /// </summary>
+    Task<InvitationAcceptInfo?> FindInvitationByTokenHashAsync(
+        string tokenHash, CancellationToken ct);
+
+    /// <summary>
+    /// The accept transaction (design §3 step 4): re-validates state
+    /// inside the transaction under server-set org context, then inserts
+    /// Membership + stamps AcceptedUtc + deletes the index row + writes
+    /// audit atomically. Email mismatch writes the denied audit row
+    /// under the invitation's org and leaves the token unconsumed.
+    /// User-only context never writes a Membership at any step.
+    /// </summary>
+    Task<AcceptInvitationOutcome> AcceptInvitationAsync(
+        AcceptInvitationCommand command, CancellationToken ct);
 }

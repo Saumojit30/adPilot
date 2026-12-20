@@ -1,4 +1,6 @@
+using AdPilot.Api.MembershipAccess;
 using AdPilot.Application.Identity;
+using AdPilot.Application.MembershipAccess;
 using AdPilot.Application.Tenancy;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
@@ -17,10 +19,12 @@ public sealed class AuthController(
     LoginUser login,
     RefreshSession refresh,
     LogoutUser logout,
+    SwitchOrganization switchOrganization,
     IValidator<RegisterRequest> registerValidator,
     IValidator<LoginRequest> loginValidator,
     IValidator<RefreshRequest> refreshValidator,
     IValidator<LogoutRequest> logoutValidator,
+    IValidator<SwitchOrganizationRequest> switchValidator,
     ITenantContext tenant) : ControllerBase
 {
     [HttpPost("register")]
@@ -50,7 +54,8 @@ public sealed class AuthController(
             return ProblemResults.Validation(HttpContext, validation);
         }
 
-        var result = await login.ExecuteAsync(request, ct);
+        var result = await login.ExecuteAsync(
+            request, AuditContextFactory.From(HttpContext), ct);
         return result.IsSuccess
             ? Ok(result.Value)
             : ProblemResults.FromResult(HttpContext, result);
@@ -67,6 +72,28 @@ public sealed class AuthController(
         }
 
         var result = await refresh.ExecuteAsync(request, ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : ProblemResults.FromResult(HttpContext, result);
+    }
+
+    // Authenticated-only (allow-listed, design §2): the caller may hold
+    // a no-org token; membership re-validation inside the use case is
+    // the authorization. The named organization is a request, never
+    // trusted context.
+    [HttpPost("switch-organization")]
+    [Authorize]
+    public async Task<IActionResult> SwitchOrganization(
+        SwitchOrganizationRequest request, CancellationToken ct)
+    {
+        var validation = await switchValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid)
+        {
+            return ProblemResults.Validation(HttpContext, validation);
+        }
+
+        var result = await switchOrganization.ExecuteAsync(
+            request, AuditContextFactory.From(HttpContext), ct);
         return result.IsSuccess
             ? Ok(result.Value)
             : ProblemResults.FromResult(HttpContext, result);

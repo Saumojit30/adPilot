@@ -1,6 +1,8 @@
 using AdPilot.Application.Identity;
+using AdPilot.Application.MembershipAccess;
 using AdPilot.Application.Tenancy;
 using AdPilot.Infrastructure.Identity;
+using AdPilot.Infrastructure.MembershipAccess;
 using AdPilot.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -60,7 +62,8 @@ public sealed class AuthBootstrapTests(SqlServerFixture fixture)
         return new Harness(
             db,
             new RegisterUser(users, hasher, TimeProvider.System),
-            new LoginUser(users, hasher, bootstrap, tokens, refreshTokens, TimeProvider.System),
+            new LoginUser(users, hasher, bootstrap, tokens, refreshTokens,
+                new EfAuditWriter(db, TimeProvider.System), tenant, TimeProvider.System),
             new RefreshSession(users, bootstrap, tokens, refreshTokens, TimeProvider.System),
             new CreateOrganization(users, bootstrap, tokens, refreshTokens, TimeProvider.System),
             bootstrap);
@@ -102,7 +105,7 @@ public sealed class AuthBootstrapTests(SqlServerFixture fixture)
         Assert.True(register.IsSuccess);
 
         var login = await harness.Login.ExecuteAsync(
-            new LoginRequest(email, Password), ct);
+            new LoginRequest(email, Password), RequestAuditContext.None, ct);
         Assert.True(login.IsSuccess);
         Assert.Null(login.Value!.ActiveOrganization);
         Assert.Empty(login.Value.Memberships);
@@ -116,7 +119,7 @@ public sealed class AuthBootstrapTests(SqlServerFixture fixture)
         Assert.Equal("Owner", created.Value!.ActiveOrganization.Role);
 
         var relogin = await harness.Login.ExecuteAsync(
-            new LoginRequest(email, Password), ct);
+            new LoginRequest(email, Password), RequestAuditContext.None, ct);
         Assert.True(relogin.IsSuccess);
         Assert.Equal(created.Value.Organization.Id,
             relogin.Value!.ActiveOrganization!.Id);
@@ -153,7 +156,7 @@ public sealed class AuthBootstrapTests(SqlServerFixture fixture)
         Assert.True((await harness.Register.ExecuteAsync(
             new RegisterRequest(email, Password, "T2 Refresh"), ct)).IsSuccess);
         var login = await harness.Login.ExecuteAsync(
-            new LoginRequest(email, Password), ct);
+            new LoginRequest(email, Password), RequestAuditContext.None, ct);
         Assert.True(login.IsSuccess);
         var firstRefresh = login.Value!.RefreshToken;
 

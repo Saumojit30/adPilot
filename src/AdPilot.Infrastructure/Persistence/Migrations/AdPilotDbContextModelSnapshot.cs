@@ -451,8 +451,14 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExpiresUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("InvitedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RevokedUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -469,10 +475,38 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("OrganizationId", "Id")
                         .HasName("AK_Invitation_OrganizationId_Id");
 
+                    b.HasIndex("OrganizationId", "Email")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Invitation_Pending")
+                        .HasFilter("[AcceptedUtc] IS NULL AND [RevokedUtc] IS NULL");
+
                     b.ToTable("Invitation", null, t =>
                         {
                             t.HasCheckConstraint("CK_Invitation_Role", "[Role] IN ('Owner', 'Admin', 'Analyst', 'Viewer')");
                         });
+                });
+
+            modelBuilder.Entity("AdPilot.Domain.InvitationTokenIndex", b =>
+                {
+                    b.Property<string>("TokenHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("ExpiresUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("InvitationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TokenHash");
+
+                    b.HasIndex("InvitationId")
+                        .HasDatabaseName("IX_InvitationTokenIndex_InvitationId");
+
+                    b.ToTable("InvitationTokenIndex", (string)null);
                 });
 
             modelBuilder.Entity("AdPilot.Domain.Membership", b =>
@@ -638,6 +672,9 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("ExpiresUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("ReplacedById")
                         .HasColumnType("uniqueidentifier");

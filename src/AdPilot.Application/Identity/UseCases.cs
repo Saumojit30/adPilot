@@ -1,3 +1,5 @@
+using AdPilot.Application.MembershipAccess;
+using AdPilot.Application.Tenancy;
 using AdPilot.Domain;
 
 namespace AdPilot.Application.Identity;
@@ -51,6 +53,8 @@ internal sealed class SessionIssuer(
             UserId = user.Id,
             TokenHash = hash,
             ExpiresUtc = clock.GetUtcNow().UtcDateTime + tokens.RefreshTokenLifetime,
+            // T4 decision 5: the chain records the active organization.
+            OrganizationId = active?.OrganizationId,
         }, ct);
         return (tokens.MintAccessToken(user, active), plainText);
     }
@@ -104,10 +108,12 @@ public sealed class LoginUser(
     IMembershipBootstrap memberships,
     ITokenService tokens,
     IRefreshTokenStore refreshTokens,
+    IAuditWriter auditWriter,
+    ITenantScope tenantScope,
     TimeProvider clock)
 {
     public async Task<IdentityResult<AuthResponse>> ExecuteAsync(
-        LoginRequest request, CancellationToken ct)
+        LoginRequest request, RequestAuditContext audit, CancellationToken ct)
     {
         var email = IdentityMapping.NormalizeEmail(request.Email!);
         var user = await users.FindByEmailAsync(email, ct);
@@ -132,7 +138,26 @@ public sealed class LoginUser(
         var userMemberships = await memberships.GetMembershipsForUserAsync(user.Id, ct);
         var active = IdentityMapping.SelectActiveOrganization(userMemberships);
         var issuer = new SessionIssuer(tokens, refreshTokens, clock);
-        var pair = await issuer.IssueAsync(user, active, ct);
+        (string AccessToken, string RefreshToken) pair;
+        if (active is not null)
+        {
+            // FR-1.6: login success audited under the active org, staged
+            // into the same SaveChanges as the refresh-token insert
+            // (decision 4). Scope begins before that write opens its
+            // connection, so session context matches the audit row.
+            // Failed logins have no tenant to audit under: structured
+            // log only (design §6, flagged gap).
+            using var scope = tenantScope.BeginOrganization(
+                active.OrganizationId, user.Id, active.Role);
+            auditWriter.Stage(AuditEntry.Create(
+                active.OrganizationId, user.Id, AuditActions.LoginSucceeded,
+                user.Id.ToString(), audit));
+            pair = await issuer.IssueAsync(user, active, ct);
+        }
+        else
+        {
+            pair = await issuer.IssueAsync(user, active, ct);
+        }
         return IdentityResult<AuthResponse>.Success(
             issuer.ToAuthResponse(user, userMemberships, active, pair));
     }
@@ -177,10 +202,23 @@ public sealed class RefreshSession(
             return IdentityErrors.InvalidRefreshToken<AuthResponse>();
         }
 
-        // Active org is re-derived by the §4 rule: RefreshToken has no
-        // OrganizationId column until T4 switching (design.md §3).
+        // T4 decision 5: the chain records the active organization;
+        // refresh re-validates membership and mints claims with the
+        // CURRENT role. Removed member: 401 and the chain is revoked.
+        // Null-org chains (zero-membership login, pre-T4 legacy) refresh
+        // to a no-org token. This replaces T2's earliest-org re-derivation.
         var userMemberships = await memberships.GetMembershipsForUserAsync(user.Id, ct);
-        var active = IdentityMapping.SelectActiveOrganization(userMemberships);
+        MembershipInfo? active = null;
+        if (presented.OrganizationId is not null)
+        {
+            active = userMemberships.FirstOrDefault(
+                m => m.OrganizationId == presented.OrganizationId.Value);
+            if (active is null)
+            {
+                await refreshTokens.RevokeChainAsync(presented, now, ct);
+                return IdentityErrors.InvalidRefreshToken<AuthResponse>();
+            }
+        }
 
         var (plainText, hash) = tokens.GenerateRefreshToken();
         var successor = new RefreshToken
@@ -189,6 +227,7 @@ public sealed class RefreshSession(
             UserId = user.Id,
             TokenHash = hash,
             ExpiresUtc = now + tokens.RefreshTokenLifetime,
+            OrganizationId = active?.OrganizationId,
         };
         if (!await refreshTokens.RotateAsync(presented, successor, now, ct))
         {

@@ -33,7 +33,7 @@ public sealed class SchemaModelTests
     }
 
     [Fact]
-    public void Model_has_all_17_tables_from_the_data_model()
+    public void Model_has_all_17_data_model_tables_plus_t4_token_index()
     {
         var tables = BuildModel().GetEntityTypes()
             .Select(e => e.GetTableName())
@@ -44,7 +44,8 @@ public sealed class SchemaModelTests
             {
                 "AdAccount", "Anomaly", "AppUser", "AuditLog", "BudgetChannelLimit",
                 "BudgetPlan", "Campaign", "DailyCampaignMetric", "Invitation",
-                "Membership", "Organization", "RawIngestion", "Recommendation",
+                "InvitationTokenIndex", "Membership", "Organization", "RawIngestion",
+                "Recommendation",
                 "RefreshToken", "Report", "ReportToolCall", "SyncRun",
             },
             tables);
@@ -73,6 +74,9 @@ public sealed class SchemaModelTests
         Assert.False(typeof(ITenantOwned).IsAssignableFrom(typeof(Organization)));
         Assert.False(typeof(ITenantOwned).IsAssignableFrom(typeof(AppUser)));
         Assert.False(typeof(ITenantOwned).IsAssignableFrom(typeof(RefreshToken)));
+        // T4 design §7: token-hash lookup index is non-tenant (hashes only).
+        Assert.False(
+            typeof(ITenantOwned).IsAssignableFrom(typeof(InvitationTokenIndex)));
         // Membership is the bridge case: tenant-owned, but dual-predicate.
         Assert.True(typeof(IBridgeTenantOwned).IsAssignableFrom(typeof(Membership)));
         Assert.True(typeof(ITenantOwned).IsAssignableFrom(typeof(Membership)));

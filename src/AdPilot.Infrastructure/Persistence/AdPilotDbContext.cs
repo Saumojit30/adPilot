@@ -47,6 +47,7 @@ public sealed class AdPilotDbContext : DbContext
     public DbSet<AppUser> AppUsers => Set<AppUser>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
+    public DbSet<InvitationTokenIndex> InvitationTokenIndexes => Set<InvitationTokenIndex>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<AdAccount> AdAccounts => Set<AdAccount>();

@@ -110,4 +110,18 @@ public sealed class EfRefreshTokenStore(AdPilotDbContext db) : IRefreshTokenStor
 
         await db.SaveChangesAsync(ct);
     }
+
+    public async Task RevokeAllForUserAsync(
+        Guid userId, DateTime nowUtc, CancellationToken ct)
+    {
+        var live = await db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedUtc == null)
+            .ToListAsync(ct);
+        foreach (var token in live)
+        {
+            token.RevokedUtc = nowUtc;
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
 }

@@ -116,9 +116,34 @@ public sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitatio
         builder.Property(e => e.TokenHash).HasMaxLength(128);
         builder.Property(e => e.ExpiresUtc).HasColumnType("datetime2");
         builder.Property(e => e.AcceptedUtc).HasColumnType("datetime2");
+        builder.Property(e => e.RevokedUtc).HasColumnType("datetime2");
+        // T4: one pending invitation per (org, normalized email). The
+        // filtered index is the race backstop behind the use-case check.
+        builder.HasIndex(e => new { e.OrganizationId, e.Email })
+            .IsUnique()
+            .HasFilter("[AcceptedUtc] IS NULL AND [RevokedUtc] IS NULL")
+            .HasDatabaseName("UX_Invitation_Pending");
         builder.HasOne(e => e.Organization).WithMany()
             .HasForeignKey(e => e.OrganizationId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>
+/// T4 design §7: non-tenant hash lookup for invitation accept. No RLS,
+/// no email/role — hashes only. TokenHash is the primary key.
+/// </summary>
+public sealed class InvitationTokenIndexConfiguration
+    : IEntityTypeConfiguration<InvitationTokenIndex>
+{
+    public void Configure(EntityTypeBuilder<InvitationTokenIndex> builder)
+    {
+        builder.ToTable("InvitationTokenIndex");
+        builder.HasKey(e => e.TokenHash);
+        builder.Property(e => e.TokenHash).HasMaxLength(128);
+        builder.Property(e => e.ExpiresUtc).HasColumnType("datetime2");
+        builder.HasIndex(e => e.InvitationId)
+            .HasDatabaseName("IX_InvitationTokenIndex_InvitationId");
     }
 }
 

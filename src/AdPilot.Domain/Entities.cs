@@ -51,8 +51,26 @@ public sealed class Invitation : ITenantOwned
     public string TokenHash { get; set; } = string.Empty;
     public DateTime ExpiresUtc { get; set; }
     public DateTime? AcceptedUtc { get; set; }
+    public DateTime? RevokedUtc { get; set; }
+    public Guid? InvitedByUserId { get; set; }
 
     public Organization? Organization { get; set; }
+}
+
+/// <summary>
+/// Non-tenant lookup from invitation token hash to invitation/organization
+/// (T4 design §7). Invitation is org-only RLS, so the accept path cannot
+/// find the row before it knows the organization; this index contains
+/// hashes only — no email, no role — and is written/invalidated in the
+/// same transactions as the invitation itself. Like RefreshToken, it is
+/// deliberately not tenant-owned.
+/// </summary>
+public sealed class InvitationTokenIndex
+{
+    public string TokenHash { get; set; } = string.Empty;
+    public Guid InvitationId { get; set; }
+    public Guid OrganizationId { get; set; }
+    public DateTime ExpiresUtc { get; set; }
 }
 
 /// <summary>
@@ -67,6 +85,15 @@ public sealed class RefreshToken
     public DateTime ExpiresUtc { get; set; }
     public DateTime? RevokedUtc { get; set; }
     public Guid? ReplacedById { get; set; }
+
+    /// <summary>
+    /// Active organization recorded on the chain (T4 decision 5), set at
+    /// login/switch/accept/org-create and carried through rotation.
+    /// Null for zero-membership logins. Plain nullable column, no tenant
+    /// FK: RefreshToken stays non-tenant; membership is re-validated on
+    /// refresh instead.
+    /// </summary>
+    public Guid? OrganizationId { get; set; }
 
     public AppUser? User { get; set; }
     public RefreshToken? ReplacedBy { get; set; }

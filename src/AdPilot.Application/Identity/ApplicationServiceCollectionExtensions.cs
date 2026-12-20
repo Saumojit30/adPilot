@@ -1,4 +1,5 @@
 using AdPilot.Application.AdAccounts;
+using AdPilot.Application.MembershipAccess;
 using AdPilot.Application.Tenancy;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,18 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GetMe>();
         services.AddScoped<ListAdAccounts>();
         services.AddScoped<GetAdAccount>();
+        // T4 membership access (FR-1.3–FR-1.6).
+        services.AddScoped<CreateInvitation>();
+        services.AddScoped<ListInvitations>();
+        services.AddScoped<ResendInvitation>();
+        services.AddScoped<RevokeInvitation>();
+        services.AddScoped<AcceptInvitation>();
+        services.AddScoped<SwitchOrganization>();
+        services.AddScoped<ListMembers>();
+        services.AddScoped<ChangeMemberRole>();
+        services.AddScoped<RemoveMember>();
+        services.AddScoped<GetCurrentOrganization>();
+        services.AddScoped<ListAuditLogs>();
         return services;
     }
 }

@@ -8,26 +8,26 @@
 ![Vue 3 planned](https://img.shields.io/badge/Vue%203-planned-42B883)
 ![Python FastAPI planned](https://img.shields.io/badge/FastAPI-planned-009688)
 
-> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived** — scaffold, schema + row-level security, authentication + organizations, and tenant-context isolation plumbing. The T4 proposal (roles, invitations, org switching, audit) is in progress. Everything from T4 onward is planned, not built, and is labelled as such throughout this README.
+> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived** — scaffold, schema + row-level security, authentication + organizations, and tenant-context isolation plumbing. **T4 (roles, invitations, org switching, audit) is implemented** under its approved OpenSpec change, locally verified; its CI-only Testcontainers items await the next push, and archiving follows CI + review. Everything from T5 onward is planned, not built, and is labelled as such throughout this README.
 
 ## Overview
 
 Agencies and in-house teams run campaigns across Google, Meta, and Amazon, each with its own API, field names, and currency conventions. AdPilot connects those accounts per organization (tenant), normalizes daily campaign metrics into one schema, and serves analytics, anomaly alerts, and AI-written reports on top — with tenant isolation enforced at two independent barriers so one organization's data can never surface in another's dashboard, cache, or AI report.
 
-### Built today (T0–T3)
+### Built today (T0–T4)
 
 - **Modular monolith** — six .NET projects with a strict inward dependency rule, enforced by an architecture test that fails the build on a forbidden reference.
 - **Schema + row-level security** — 17-table EF Core model, composite tenant foreign keys, and model-generated SQL Server RLS (FILTER + BLOCK predicates) over all 14 protected tables.
 - **Dual-predicate Membership RLS (ADR-009)** — membership reads allow the session organization *or* user context (so login can find your organizations before a tenant exists); writes require organization context only, so a user can never insert themselves into another organization.
 - **Authentication + organizations** — register, login, create-organization, `GET /me`; 15-minute JWT access tokens (HS256) carrying `org_id`/`role`, rotating refresh tokens stored hashed with reuse detection that revokes the token chain.
 - **Tenant-context plumbing** — tenant identity comes only from validated token claims or explicit job scopes, never from request body/query/headers; EF Core global query filters, SaveChanges stamp/reject rules, a session-context connection interceptor (read-only, explicit NULL when absent, so pooled connections cannot leak tenants), and one guarded raw-SQL door (`TenantScopedSql`).
+- **Roles, invitations, switching, audit (T4)** — full role→permission matrix (Owner/Admin/Analyst/Viewer) with an ungated-endpoint scan; hashed, expiring, single-use email invitations (Admin ceiling: only an Owner invites an Owner; v1 delivery stub returns the accept link to the inviter, token never logged); org switching with membership re-validation and denied attempts audited under the caller's org; refresh chains record the active organization and re-validate membership/role (role staleness bounded by the 15-minute access-token life); last-Owner protection; append-only audit log written in the same transaction as each security action (fail-closed).
 - **Cross-cutting** — Serilog structured JSON logs with correlation IDs, RFC 9457 problem details with stable error codes, health/readiness endpoints, OpenAPI in Development, Docker Compose stack, GitHub Actions CI with Testcontainers integration tests against real SQL Server.
 
 ### Planned (not built yet)
 
 | Capability | Task |
 | --- | --- |
-| Roles, invitations, org switching, audit log | T4 |
 | Mock Google/Meta/Amazon connectors + seed data | T5 |
 | Normalizer, idempotent ingestion, sync worker | T6 |
 | Analytics API + Redis cache | T7 |
@@ -102,7 +102,7 @@ Isolation is defense-in-depth; either barrier alone failing does not expose anot
 
 1. **Application barrier** — an ambient tenant context populated only from validated JWT claims (or an explicit per-organization job scope) drives EF Core global query filters over all 14 protected entities. SaveChanges stamps `OrganizationId` when empty and rejects mismatched, context-less, or cross-tenant writes before any SQL runs. Cross-tenant IDs return the same 404 as nonexistent ones. Production `IgnoreQueryFilters` is scan-enforced at zero call sites.
 2. **Database barrier** — a connection interceptor sets read-only `SESSION_CONTEXT` (`OrganizationId`, `UserId`) on every connection, with explicit NULL when absent. SQL Server RLS FILTER predicates hide other tenants' rows even if a query forgets its predicate; BLOCK predicates reject cross-tenant inserts/updates. Membership uses the dual predicate described above (ADR-009).
-3. **Authorization** — controllers declare permissions (e.g. `adaccounts.read`), never roles; a role→permission map resolves Viewer/Analyst/Admin/Owner. The full matrix lands with T4.
+3. **Authorization** — controllers declare permissions (e.g. `adaccounts.read`), never roles; a role→permission map resolves Viewer/Analyst/Admin/Owner. T4 completed the matrix for all current endpoints, with architecture scans failing the build on ungated endpoints or inline role checks.
 4. **Raw SQL** — analytics reads (Dapper, from T7) go through one helper that requires a tenant context and injects the organization parameter itself; caller-supplied organization IDs are rejected, and architecture scans confine raw SQL to an allow-list.
 
 Known limits are documented honestly in the specs: session context is application-asserted, so the barriers stop forgotten predicates and cross-tenant IDs, not a compromised application or a leaked migrator login. The two-login model keeps the app login DML-only (audit log insert/select only); migrations run as a separate owner login.
@@ -132,7 +132,7 @@ openspec/
   specs/                        baseline specs: foundation, identity,
                                 tenancy-rls, tenant-context
   changes/                      active change proposals
-  changes/archive/              completed changes (T2, T3)
+  changes/archive/              completed changes (T2, T3); T4 active
 src/
   AdPilot.Domain/               entities/invariants; no dependencies
   AdPilot.Application/          use cases, DTOs, interfaces
@@ -209,11 +209,12 @@ Package versions are pinned centrally in `Directory.Packages.props`; nullable re
 
 | Claim | Status | Evidence |
 | --- | --- | --- |
-| Build, unit tests, BDD specs | ✅ Verified | CI + local: build 0 warnings/errors; UnitTests 101/101, Specs 8/8 (2026-12-20) |
+| Build, unit tests, BDD specs | ✅ Verified | CI + local: build 0 warnings/errors; UnitTests 164/164, Specs 12/12 locally (2026-12-20, T4) |
 | Migration applies to real SQL Server | ✅ CI-verified | [Run 50643723645](https://github.com/Saumojit30/adPilot/actions/runs/50643723645), commit `11f8e86` |
 | RLS enforcement incl. dual-predicate Membership | ✅ CI-verified | Testcontainers integration step, same run |
 | Pooled-connection tenant leak, `IgnoreQueryFilters` backstop, session-context read-only | ✅ CI-verified | Testcontainers integration step, same run |
 | `docker compose up` end-to-end + readiness | ✅ CI-verified | compose-smoke job, same run |
+| T4 accept-under-RLS, audit append-only, filtered index, last-Owner race | ⚠️ CI-pending | Testcontainers tests written (31 skipped locally, DockerUnavailable); verified on next push |
 | ELK profile | ⚠️ Unverified | Full wiring is T15 |
 
 Local identity/tenant API tests run against EF Core SQLite in-memory as a substitute database: they prove endpoint, token, and filter logic only, and prove nothing about SQL Server RLS — that proof comes from the CI Testcontainers suite.
@@ -226,7 +227,7 @@ Local identity/tenant API tests run against EF Core SQLite in-memory as a substi
 | T1 | Schema migrations + row-level security | ✅ Done |
 | T2 | Register, login, refresh, create organization | ✅ Done, archived |
 | T3 | Tenant context, EF filter, session context | ✅ Done, archived |
-| T4 | Roles, invitations, switch organization, audit | 📝 Proposal in progress |
+| T4 | Roles, invitations, switch organization, audit | ✅ Implemented, awaiting CI + archive |
 | T5 | Connector interface, mock connectors, seed generator | Planned |
 | T6 | Normalizer, idempotent upsert, SyncRun, worker job | Planned |
 | T7 | Analytics API with Redis cache | Planned |

@@ -80,7 +80,17 @@ public static class ProblemResults
         "auth.refresh_reuse_detected" => "Refresh token reuse detected",
         "auth.email_taken" => "Email already registered",
         "auth.rate_limited" => "Too many login attempts",
-        "tenant.forbidden" => "No active organization",
+        "tenant.forbidden" => "Forbidden",
+        "auth.forbidden" => "Forbidden",
+        "invitation.not_found" => "Invitation not found",
+        "invitation.already_member" => "Already a member",
+        "invitation.already_pending" => "Invitation already pending",
+        "invitation.already_accepted" => "Invitation already accepted",
+        "invitation.already_revoked" => "Invitation already revoked",
+        "invitation.expired" => "Invitation expired",
+        "invitation.email_mismatch" => "Invitation email mismatch",
+        "membership.last_owner" => "Last owner",
+        "resource.not_found" => "Not found",
         _ => "Request failed",
     };
 

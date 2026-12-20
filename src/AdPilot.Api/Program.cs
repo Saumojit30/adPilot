@@ -8,6 +8,7 @@ using AdPilot.Application.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using AdPilot.Infrastructure.HealthChecks;
 using AdPilot.Infrastructure.Identity;
+using AdPilot.Infrastructure.MembershipAccess;
 using AdPilot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -22,7 +23,12 @@ var builder = WebApplication.CreateBuilder(args);
 // inside a request, CorrelationId (architecture.md section 3, FR-9.1/NFR-8).
 builder.Host.UseSerilog((_, _, config) => config
     .MinimumLevel.Information()
+    // Framework request logs embed the raw path, which for invitation
+    // accept carries a bearer token (T4): suppress below Warning.
+    // Serilog request logging below redacts the path instead.
+    .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
     .Enrich.FromLogContext()
+    .Enrich.With<RequestPathRedactionEnricher>()
     .Enrich.WithProperty("ServiceName", "AdPilot.Api")
     .WriteTo.Console(new CompactJsonFormatter()));
 
@@ -30,6 +36,7 @@ builder.Host.UseSerilog((_, _, config) => config
 // host still starts with the database absent (T0 behaviour preserved).
 builder.Services.AddAdPilotPersistence(builder.Configuration);
 builder.Services.AddAdPilotApplication();
+builder.Services.AddAdPilotMembershipAccess();
 var authOptions = builder.Services.AddAdPilotIdentity(
     builder.Configuration, builder.Environment.IsDevelopment());
 
@@ -88,14 +95,19 @@ builder.Services
             },
         };
     });
-// Permission policies (FR-1.5, T3 minimal scaffolding): controllers
+// Permission policies (FR-1.5; T4 completes the matrix): controllers
 // declare a permission, never a role; the handler reads the role
-// from ITenantContext (validated claims only).
+// from ITenantContext (validated claims only). Every permission in
+// Permissions.All gets a policy; the ungated-endpoint scan fails the
+// build if an action declares neither a policy nor an allow-list marker.
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy(Permissions.AdAccountsRead, policy =>
-        policy.Requirements.Add(new PermissionRequirement(Permissions.AdAccountsRead)));
+    foreach (var permission in Permissions.All)
+    {
+        options.AddPolicy(permission, policy =>
+            policy.Requirements.Add(new PermissionRequirement(permission)));
+    }
 });
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

@@ -1,3 +1,5 @@
+using AdPilot.Application.AdAccounts;
+using AdPilot.Application.Tenancy;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -5,9 +7,10 @@ namespace AdPilot.Application.Identity;
 
 public static class ApplicationServiceCollectionExtensions
 {
-    /// <summary>Validators + T2 identity use cases (scoped, per request).</summary>
+    /// <summary>Validators + use cases (scoped, per request) + tenancy.</summary>
     public static IServiceCollection AddAdPilotApplication(this IServiceCollection services)
     {
+        services.AddAdPilotTenancy();
         services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>(
             ServiceLifetime.Scoped);
         services.AddScoped<RegisterUser>();
@@ -16,6 +19,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<LogoutUser>();
         services.AddScoped<CreateOrganization>();
         services.AddScoped<GetMe>();
+        services.AddScoped<ListAdAccounts>();
+        services.AddScoped<GetAdAccount>();
         return services;
     }
 }

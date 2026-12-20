@@ -84,9 +84,8 @@ public interface IRefreshTokenStore
 }
 
 /// <summary>
-/// The two ADR-009 bootstrap paths, narrow and named (design.md §5).
-/// T3 replaces the internals with ITenantContext + session-context
-/// interceptor; callers do not change.
+/// The two ADR-009 bootstrap paths, narrow and named. T3 kept the
+/// helper narrow (design §5); generalisation deferred to T4.
 /// </summary>
 public interface IMembershipBootstrap
 {

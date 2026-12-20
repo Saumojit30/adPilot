@@ -20,6 +20,15 @@ public static class ProblemResults
         return Json(problem, result.Status);
     }
 
+    /// <summary>Identical 404 for nonexistent and cross-tenant ids.</summary>
+    public static IActionResult NotFound(HttpContext context, string detail)
+    {
+        var problem = Base(context, StatusCodes.Status404NotFound,
+            "resource.not_found", "Not found");
+        problem["detail"] = detail;
+        return Json(problem, StatusCodes.Status404NotFound);
+    }
+
     public static IActionResult Validation(HttpContext context, ValidationResult validation)
     {
         var problem = Base(context, StatusCodes.Status400BadRequest,
@@ -71,6 +80,7 @@ public static class ProblemResults
         "auth.refresh_reuse_detected" => "Refresh token reuse detected",
         "auth.email_taken" => "Email already registered",
         "auth.rate_limited" => "Too many login attempts",
+        "tenant.forbidden" => "No active organization",
         _ => "Request failed",
     };
 

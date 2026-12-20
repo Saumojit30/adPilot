@@ -1,5 +1,5 @@
-using System.Security.Claims;
 using AdPilot.Application.Identity;
+using AdPilot.Application.Tenancy;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,7 +20,8 @@ public sealed class AuthController(
     IValidator<RegisterRequest> registerValidator,
     IValidator<LoginRequest> loginValidator,
     IValidator<RefreshRequest> refreshValidator,
-    IValidator<LogoutRequest> logoutValidator) : ControllerBase
+    IValidator<LogoutRequest> logoutValidator,
+    ITenantContext tenant) : ControllerBase
 {
     [HttpPost("register")]
     [AllowAnonymous]
@@ -81,7 +82,7 @@ public sealed class AuthController(
             return ProblemResults.Validation(HttpContext, validation);
         }
 
-        await logout.ExecuteAsync(Caller.UserId(User), request, ct);
+        await logout.ExecuteAsync(tenant.UserId!.Value, request, ct);
         return NoContent();
     }
 }
@@ -91,7 +92,8 @@ public sealed class AuthController(
 [Authorize]
 public sealed class OrganizationsController(
     CreateOrganization createOrganization,
-    IValidator<CreateOrganizationRequest> validator) : ControllerBase
+    IValidator<CreateOrganizationRequest> validator,
+    ITenantContext tenant) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Create(
@@ -104,7 +106,7 @@ public sealed class OrganizationsController(
         }
 
         var result = await createOrganization.ExecuteAsync(
-            Caller.UserId(User), request, ct);
+            tenant.UserId!.Value, request, ct);
         return result.IsSuccess
             ? StatusCode(result.Status, result.Value)
             : ProblemResults.FromResult(HttpContext, result);
@@ -114,25 +116,16 @@ public sealed class OrganizationsController(
 [ApiController]
 [Route("api/v1/me")]
 [Authorize]
-public sealed class MeController(GetMe getMe) : ControllerBase
+public sealed class MeController(GetMe getMe, ITenantContext tenant) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var result = await getMe.ExecuteAsync(
-            Caller.UserId(User), Caller.OrganizationId(User), ct);
+            tenant.UserId!.Value, tenant.OrganizationId, ct);
         return result.IsSuccess
             ? Ok(result.Value)
             : ProblemResults.FromResult(HttpContext, result);
     }
 }
 
-internal static class Caller
-{
-    // Identity comes only from verified token claims (NFR-1).
-    public static Guid UserId(ClaimsPrincipal user) =>
-        Guid.Parse(user.FindFirstValue("sub")!);
-
-    public static Guid? OrganizationId(ClaimsPrincipal user) =>
-        Guid.TryParse(user.FindFirstValue("org_id"), out var id) ? id : null;
-}

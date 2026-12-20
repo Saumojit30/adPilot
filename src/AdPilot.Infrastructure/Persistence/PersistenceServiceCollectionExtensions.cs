@@ -1,3 +1,5 @@
+using AdPilot.Application.AdAccounts;
+using AdPilot.Infrastructure.AdAccounts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +30,11 @@ public static class PersistenceServiceCollectionExtensions
                 string.IsNullOrWhiteSpace(connectionString)
                     ? "Server=localhost,1433;Database=AdPilot;"
                     : connectionString));
+        // T3: raw-SQL door (no production caller yet) + sample store.
+        // ITenantContext must be registered by the host composition
+        // (AddAdPilotTenancy via AddAdPilotApplication / Worker).
+        services.AddScoped<TenantScopedSql>();
+        services.AddScoped<IAdAccountStore, EfAdAccountStore>();
         return services;
     }
 

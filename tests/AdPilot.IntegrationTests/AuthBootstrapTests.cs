@@ -1,4 +1,5 @@
 using AdPilot.Application.Identity;
+using AdPilot.Application.Tenancy;
 using AdPilot.Infrastructure.Identity;
 using AdPilot.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
@@ -41,7 +42,11 @@ public sealed class AuthBootstrapTests(SqlServerFixture fixture)
         var options = new DbContextOptionsBuilder<AdPilotDbContext>()
             .UseSqlServer(fixture.AppConnectionString)
             .Options;
-        var db = new AdPilotDbContext(options);
+        // T3: shared ambient tenant context, so the session-context
+        // interceptor is registered on this context — these tests are
+        // the regression that bootstrap paths still work with it.
+        var tenant = new AmbientTenantContext();
+        var db = new AdPilotDbContext(options, tenant);
         var hasher = new FrameworkPasswordHasher();
         var tokens = new JwtTokenService(new AuthOptions
         {
@@ -51,7 +56,7 @@ public sealed class AuthBootstrapTests(SqlServerFixture fixture)
         }, TimeProvider.System);
         var users = new EfUserStore(db);
         var refreshTokens = new EfRefreshTokenStore(db);
-        var bootstrap = new MembershipBootstrapQueries(db);
+        var bootstrap = new MembershipBootstrapQueries(db, tenant);
         return new Harness(
             db,
             new RegisterUser(users, hasher, TimeProvider.System),

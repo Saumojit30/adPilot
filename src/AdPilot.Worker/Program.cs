@@ -1,10 +1,14 @@
+using AdPilot.Application.Tenancy;
+using AdPilot.Infrastructure.Persistence;
 using AdPilot.Worker;
 using Serilog;
 using Serilog.Formatting.Compact;
 
-// Worker host (T0: minimal host only). Sync, anomaly and optimizer jobs
-// arrive in T6/T10/T16; they will set the tenant context explicitly per
-// organization (architecture.md section 3).
+// Worker host. T3 registers persistence + tenant services; sync,
+// anomaly and optimizer jobs arrive in T6/T10/T16. Job contract
+// (design §10): loop organizations, fresh DI scope per org,
+// BeginOrganization(orgId) before resolving the DbContext, dispose
+// both per iteration — proven by the per-org job-shape unit test.
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
     .Enrich.FromLogContext()
@@ -16,6 +20,8 @@ try
 {
     var builder = Host.CreateApplicationBuilder(args);
     builder.Services.AddSerilog();
+    builder.Services.AddAdPilotTenancy();
+    builder.Services.AddAdPilotPersistence(builder.Configuration);
     builder.Services.AddHostedService<WorkerHeartbeatService>();
     var host = builder.Build();
     await host.RunAsync();

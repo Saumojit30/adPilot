@@ -2,7 +2,10 @@ using System.Text;
 using System.Text.Json;
 using AdPilot.Api.Diagnostics;
 using AdPilot.Api.Identity;
+using AdPilot.Api.Tenancy;
 using AdPilot.Application.Identity;
+using AdPilot.Application.Tenancy;
+using Microsoft.AspNetCore.Authorization;
 using AdPilot.Infrastructure.HealthChecks;
 using AdPilot.Infrastructure.Identity;
 using AdPilot.Infrastructure.Persistence;
@@ -67,16 +70,33 @@ builder.Services
             },
             OnForbidden = async context =>
             {
+                // Decision 5: a valid token with no active organization
+                // is 403 tenant.forbidden (not 401 — the caller IS
+                // authenticated); insufficient role is auth.forbidden.
+                var tenant = context.HttpContext.RequestServices
+                    .GetService<ITenantContext>();
+                var noTenant = tenant is { HasTenant: false }
+                               && context.HttpContext.User.Identity?.IsAuthenticated == true;
                 await ProblemResults.WriteAsync(
                     context.HttpContext,
                     StatusCodes.Status403Forbidden,
-                    "auth.forbidden",
-                    "Forbidden",
-                    "The caller does not have permission for this resource.");
+                    noTenant ? "tenant.forbidden" : "auth.forbidden",
+                    noTenant ? "No active organization" : "Forbidden",
+                    noTenant
+                        ? "This endpoint requires an active organization."
+                        : "The caller does not have permission for this resource.");
             },
         };
     });
-builder.Services.AddAuthorization();
+// Permission policies (FR-1.5, T3 minimal scaffolding): controllers
+// declare a permission, never a role; the handler reads the role
+// from ITenantContext (validated claims only).
+builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(Permissions.AdAccountsRead, policy =>
+        policy.Requirements.Add(new PermissionRequirement(Permissions.AdAccountsRead)));
+});
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks()
@@ -96,6 +116,10 @@ app.UseMiddleware<ProblemDetailsExceptionMiddleware>();
 app.UseMiddleware<LoginRateLimitMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseAuthentication();
+// Claims -> ambient tenant scope before authorization/endpoints, so
+// the EF filter, SaveChanges rules and session-context interceptor
+// all read the same tenant (T3 design §1/§5 ordering rule).
+app.UseMiddleware<TenantMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 

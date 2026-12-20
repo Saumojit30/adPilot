@@ -19,5 +19,7 @@
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <!-- Direct pin: Identity.Core transitively pulls a vulnerable Bcl.Cryptography. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <!-- T3: Dapper, used only inside TenantScopedSql (ADR-004). -->
+    <PackageReference Include="Dapper" />
   </ItemGroup>
 </Project>

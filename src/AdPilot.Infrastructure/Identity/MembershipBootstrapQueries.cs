@@ -1,4 +1,5 @@
 using AdPilot.Application.Identity;
+using AdPilot.Application.Tenancy;
 using AdPilot.Domain;
 using AdPilot.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
@@ -7,9 +8,12 @@ using Microsoft.EntityFrameworkCore;
 namespace AdPilot.Infrastructure.Identity;
 
 /// <summary>
-/// The two ADR-009 bootstrap paths (design.md §5), narrow and named.
-/// T3 replaces these internals with ITenantContext + the session-context
-/// connection interceptor; callers do not change.
+/// The two ADR-009 bootstrap paths, narrow and named. T3 kept this
+/// helper unchanged in behaviour (design §5: refactoring the login
+/// path in the same change that adds the interceptor would mix two
+/// risks local tests cannot separate); it now shares
+/// SessionContextSetter with the interceptor, and generalisation is
+/// deferred to T4. Callers do not change.
 ///
 /// SQL Server path: dedicated connection, session context set read-only
 /// before querying/writing, disposed after — no pooled-connection
@@ -21,7 +25,8 @@ namespace AdPilot.Infrastructure.Identity;
 /// predicate behaviour. Real verification is the CI Testcontainers
 /// suite (design.md §6).
 /// </summary>
-public sealed class MembershipBootstrapQueries(AdPilotDbContext db) : IMembershipBootstrap
+public sealed class MembershipBootstrapQueries(
+    AdPilotDbContext db, ITenantScope? tenantScope = null) : IMembershipBootstrap
 {
     private bool IsSqlServer =>
         db.Database.ProviderName?.Contains("SqlServer", StringComparison.Ordinal) == true;
@@ -31,6 +36,11 @@ public sealed class MembershipBootstrapQueries(AdPilotDbContext db) : IMembershi
     {
         if (!IsSqlServer)
         {
+            // SQLite substitute: the EF dual filter mirrors RLS, so the
+            // read runs under a user-only scope exactly as the SQL
+            // Server path sets UserId session context. Proves app-layer
+            // semantics only, never RLS.
+            using var scope = tenantScope?.BeginUser(userId);
             return await db.Memberships.AsNoTracking()
                 .Where(m => m.UserId == userId)
                 .Join(
@@ -46,7 +56,7 @@ public sealed class MembershipBootstrapQueries(AdPilotDbContext db) : IMembershi
         // UserId context only: dual FILTER predicate returns exactly
         // this user's memberships (ADR-009). Set after password
         // verification by the caller.
-        await SetSessionContextAsync(connection, "UserId", userId, ct);
+        await SessionContextSetter.SetAsync(connection, null, userId, ct);
         await using var command = new SqlCommand(
             "SELECT m.OrganizationId, o.Name, m.Role, o.CreatedUtc " +
             "FROM dbo.Membership AS m " +
@@ -73,6 +83,11 @@ public sealed class MembershipBootstrapQueries(AdPilotDbContext db) : IMembershi
     {
         if (!IsSqlServer)
         {
+            // SQLite substitute: establish the org scope server-side
+            // (app-generated GUID) so SaveChanges tenant rules see the
+            // same shape the SQL Server BLOCK predicate enforces.
+            using var scope = tenantScope?.BeginOrganization(
+                organization.Id, ownerUserId, Role.Owner);
             db.Organizations.Add(organization);
             db.Memberships.Add(new Membership
             {
@@ -89,7 +104,7 @@ public sealed class MembershipBootstrapQueries(AdPilotDbContext db) : IMembershi
         // OrganizationId context set server-side to the app-generated
         // GUID before the membership write, satisfying the org-only
         // BLOCK predicate (ADR-009 bootstrap rule).
-        await SetSessionContextAsync(connection, "OrganizationId", organization.Id, ct);
+        await SessionContextSetter.SetAsync(connection, organization.Id, ownerUserId, ct);
         await using var transaction =
             (SqlTransaction)await connection.BeginTransactionAsync(ct);
         try
@@ -129,14 +144,4 @@ public sealed class MembershipBootstrapQueries(AdPilotDbContext db) : IMembershi
         }
     }
 
-    private static async Task SetSessionContextAsync(
-        SqlConnection connection, string key, Guid value, CancellationToken ct)
-    {
-        await using var command = new SqlCommand(
-            "EXEC sp_set_session_context @key = @key, @value = @value, @read_only = 1;",
-            connection);
-        command.Parameters.AddWithValue("@key", key);
-        command.Parameters.AddWithValue("@value", value);
-        await command.ExecuteNonQueryAsync(ct);
-    }
 }

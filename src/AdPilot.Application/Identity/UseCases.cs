@@ -69,7 +69,8 @@ internal sealed class SessionIssuer(
         tokens.AccessTokenLifetimeSeconds,
         IdentityMapping.ToDto(user),
         IdentityMapping.ToActiveDto(active),
-        memberships.Select(IdentityMapping.ToDto).ToList());
+        memberships.Select(IdentityMapping.ToDto).ToList(),
+        Permissions.ForRole(active?.Role));
 }
 
 public sealed class RegisterUser(IUserStore users, IPasswordHasher hasher, TimeProvider clock)
@@ -321,7 +322,8 @@ public sealed class CreateOrganization(
                 tokens.AccessTokenLifetimeSeconds,
                 IdentityMapping.ToDto(user),
                 IdentityMapping.ToActiveDto(active)!,
-                userMemberships.Select(IdentityMapping.ToDto).ToList()),
+                userMemberships.Select(IdentityMapping.ToDto).ToList(),
+                Permissions.ForRole(active.Role)),
             status: 201);
     }
 }
@@ -347,6 +349,7 @@ public sealed class GetMe(IUserStore users, IMembershipBootstrap memberships)
         return IdentityResult<MeResponse>.Success(new MeResponse(
             IdentityMapping.ToDto(user),
             IdentityMapping.ToActiveDto(active),
-            userMemberships.Select(IdentityMapping.ToDto).ToList()));
+            userMemberships.Select(IdentityMapping.ToDto).ToList(),
+            Permissions.ForRole(active?.Role)));
     }
 }

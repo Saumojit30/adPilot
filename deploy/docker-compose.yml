@@ -96,6 +96,17 @@ services:
       redis:
         condition: service_healthy
 
+  # Web shell (T8): nginx serves the Vue SPA and reverse-proxies
+  # /api/ to the Api — same-origin, no CORS (design §7).
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
   # --- Optional ELK profile (FR-9.2); full wiring/verification is T15. ---
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0

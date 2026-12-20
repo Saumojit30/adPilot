@@ -82,6 +82,8 @@ public sealed class IdentityApiTests : IClassFixture<SqliteSubstituteApiFactory>
         Assert.Equal(900, root.GetProperty("expiresInSeconds").GetInt32());
         Assert.Equal(JsonValueKind.Null, root.GetProperty("activeOrganization").ValueKind);
         Assert.Equal(0, root.GetProperty("memberships").GetArrayLength());
+        // T8 decision 6: no active org -> no permissions.
+        Assert.Equal(0, root.GetProperty("permissions").GetArrayLength());
 
         var accessToken = root.GetProperty("accessToken").GetString()!;
         using var payload = DecodePayload(accessToken);
@@ -241,6 +243,12 @@ public sealed class IdentityApiTests : IClassFixture<SqliteSubstituteApiFactory>
         Assert.Equal(orgId, meJson.RootElement.GetProperty("activeOrganization")
             .GetProperty("id").GetString());
         Assert.Equal(1, meJson.RootElement.GetProperty("memberships").GetArrayLength());
+        // T8 decision 6: Owner permissions come from the server map.
+        var permissions = meJson.RootElement.GetProperty("permissions")
+            .EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("analytics.read", permissions);
+        Assert.Contains("members.remove", permissions);
+        Assert.Contains("audit.read", permissions);
     }
 
     [Fact]

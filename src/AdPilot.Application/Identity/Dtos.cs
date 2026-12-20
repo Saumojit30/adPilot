@@ -32,7 +32,10 @@ public sealed record AuthResponse(
     int ExpiresInSeconds,
     UserDto User,
     ActiveOrganizationDto? ActiveOrganization,
-    IReadOnlyList<MembershipDto> Memberships);
+    IReadOnlyList<MembershipDto> Memberships,
+    // T8 decision 6 (additive): permissions for the active org's role,
+    // from the server role->permission map; empty with no active org.
+    IReadOnlyList<string> Permissions);
 
 public sealed record RegisterResponse(UserDto User);
 
@@ -43,9 +46,11 @@ public sealed record CreateOrganizationResponse(
     int ExpiresInSeconds,
     UserDto User,
     ActiveOrganizationDto ActiveOrganization,
-    IReadOnlyList<MembershipDto> Memberships);
+    IReadOnlyList<MembershipDto> Memberships,
+    IReadOnlyList<string> Permissions);
 
 public sealed record MeResponse(
     UserDto User,
     ActiveOrganizationDto? ActiveOrganization,
-    IReadOnlyList<MembershipDto> Memberships);
+    IReadOnlyList<MembershipDto> Memberships,
+    IReadOnlyList<string> Permissions);

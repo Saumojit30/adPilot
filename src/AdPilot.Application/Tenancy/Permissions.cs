@@ -64,6 +64,18 @@ public static class Permissions
             ],
         };
 
+    /// <summary>
+    /// Permissions granted to a role in the active organization, for the
+    /// additive `permissions` array on auth/me responses (T8 decision 6:
+    /// server map is the single source of truth for web nav; hiding in
+    /// the UI is UX only, policies above remain the enforcement).
+    /// Empty when there is no active organization.
+    /// </summary>
+    public static IReadOnlyList<string> ForRole(Role? role) =>
+        role is not null && Map.TryGetValue(role.Value, out var granted)
+            ? granted.ToList()
+            : [];
+
     public static bool IsGranted(Role? role, string permission) =>
         role is not null
         && Map.TryGetValue(role.Value, out var granted)

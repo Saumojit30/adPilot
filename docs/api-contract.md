@@ -165,8 +165,14 @@ POST /auth/login
   "expiresInSeconds": 900,
   "user": { "id": "b1f5...", "email": "priya@example.com", "displayName": "Priya" },
   "activeOrganization": { "id": "3c9a...", "name": "Acme Retail", "role": "Analyst" },
-  "memberships": [ { "organizationId": "3c9a...", "name": "Acme Retail", "role": "Analyst" } ]
+  "memberships": [ { "organizationId": "3c9a...", "name": "Acme Retail", "role": "Analyst" } ],
+  "permissions": [ "adaccounts.read", "organizations.current.read", "analytics.read" ]
 }
+
+// T8 (additive): AuthResponse, CreateOrganizationResponse and GET /me
+// also carry "permissions" — the server role->permission map resolved
+// for the active organization (empty with no active org). The web UI
+// renders navigation from it; hiding is UX only, policies enforce.
 
 GET /analytics/overview?from=2026-12-01&to=2026-12-07
 

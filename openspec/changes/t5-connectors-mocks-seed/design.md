@@ -122,7 +122,7 @@ serialized to JSON for RawIngestion replay):
 - **Amazon:** `cost` in cents, `impressions`, `clicks`,
   `purchases` (integer conversions), `attributed_sales`.
 
-Decision 2 options: (a) per-platform shapes as above
+Decision 2 (RESOLVED: per-platform shapes). Options considered: (a) per-platform shapes as above
 *(recommended)* — T6's normalizer does real, testable mapping
 work, RawIngestion replay means something, and the mock
 teaches the actual integration problem; (b) one canonical DTO
@@ -202,7 +202,7 @@ credential → `ConnectorAuthException`. This is a mock
 simplification, stated plainly: real validation arrives with
 real OAuth (FR-2.5).
 
-**Failure simulation seam (decision 5):** mock connectors
+**Failure simulation seam (decision 5 — RESOLVED: seam in T5):** mock connectors
 accept an injected fault plan (options object): fail the
 next N calls with transient errors, return rate-limited with
 a `RetryAfter`, or reject auth permanently; default is no
@@ -226,7 +226,7 @@ Endpoints (api-contract catalogue; base `/api/v1`):
 | `GET /ad-accounts`, `GET /ad-accounts/{id}` | `adaccounts.read` (Viewer+, exists T3) | DTO extended with status, lastSyncUtc, lastError (FR-2.4) |
 | `DELETE /ad-accounts/{id}` | `adaccounts.write` (Admin+) | Disconnect; `?purge=true` hard-deletes |
 
-- **Permission (decision 4):** new constant
+- **Permission (decision 4 — RESOLVED: Admin+):** new constant
   `adaccounts.write` granted to Admin and Owner only.
   FR-2.1 says "Admins connect"; US-2 pins Analyst → 403 and
   US-1 pins Viewer hidden + rejected. Options: (a) Admin+
@@ -275,7 +275,7 @@ Endpoints (api-contract catalogue; base `/api/v1`):
   has a credential-shaped member, and connect/disconnect
   responses are asserted credential-free.
 
-**Encryption (decision 1).** Options:
+**Encryption (decision 1 — RESOLVED: AES-256-GCM manual).** Options considered:
 
 (a) **AES-256-GCM, manual, key from configuration**
 *(recommended)*. 256-bit key as base64 in
@@ -325,13 +325,17 @@ ciphertext.
 
 ## 6. Seed generator (decision 3)
 
-Options: (a) **data-model demo dataset** *(recommended)*:
+Options (RESOLVED: data-model demo dataset): (a) **data-model demo dataset** *(recommended)*:
 Orgs A (INR), B (USD), C; users per data-model including
 Org C's two users for role differences; two connected ad
 accounts per org (Google+Meta; Amazon in Org A per
 data-model — implementation follows data-model exactly and
 reports any ambiguity rather than inventing accounts);
 mock credentials encrypted through the real §5 path.
+Ambiguity resolved in implementation: data-model seed text says
+"Amazon in Org A" but its anomaly table requires Org B Amazon
+(conversions→0 day 57); the anomaly table is the acceptance
+criterion, so Org B carries Google+Amazon, Org A Google+Meta.
 Campaigns/metrics are **not** written by the seeder — they
 materialize deterministically when T6 syncs, which also
 proves the pipeline on the demo dataset instead of bypassing

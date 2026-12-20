@@ -1,8 +1,8 @@
 # T5 — Connector interface, mock connectors, seed generator
 
-Status: DRAFT 2026-12-20 — awaiting user approval of the five
-decisions below (recommendations marked). Planning only; no code
-until approved. Backlog task T5 in `docs/task-backlog.md`
+Status: IMPLEMENTED 2026-12-20 — user approved all five
+recommendations (decision 1 explicitly after discussion). Change
+stays unarchived until CI verification + user review. Backlog task T5 in `docs/task-backlog.md`
 (depends on T1; FR-2.1 to FR-2.3; done when "deterministic seed
 with the 3 seeded anomalies"). T0–T3 are done, archived and
 CI-verified; T4 (roles/invitations/switch/audit) is implemented
@@ -107,7 +107,7 @@ data), `docs/architecture.md` §2–§4, ADR-008:
 - No weakening RLS/EF filters to make seeding or connect
   easier; no `IgnoreQueryFilters` (T3 scan stays at zero).
 
-## Open decisions (recommendations marked)
+## Decisions — RESOLVED 2026-12-20 (all recommendations approved)
 
 1. **Credential encryption mechanism** — AES-256-GCM manual,
    key from config, ciphertext bound to the row *(rec.)* vs

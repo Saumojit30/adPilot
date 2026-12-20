@@ -8,7 +8,7 @@
 ![Vue 3](https://img.shields.io/badge/Vue%203-dashboard-42B883)
 ![Python FastAPI planned](https://img.shields.io/badge/FastAPI-planned-009688)
 
-> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived**. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented and CI-verified** (run 50648709822), awaiting archive after review. **T6 (normalizer, idempotent ingestion, sync worker) is implemented and CI-verified** (run 50658275939), awaiting archive. **T7 (analytics API + Redis cache) is implemented and CI-verified** (run 50660377935), awaiting archive. **T8 (Vue shell) and T9 (dashboard pages) are implemented** under their approved OpenSpec changes and locally verified (Vitest/MSW + build); compose/nginx serving and the Playwright real-stack smoke await CI on the next push. Everything from T10 onward is planned, not built, and is labelled as such throughout this README.
+> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived**. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented and CI-verified** (run 50648709822), awaiting archive after review. **T6 (normalizer, idempotent ingestion, sync worker) is implemented and CI-verified** (run 50658275939), awaiting archive. **T7 (analytics API + Redis cache) is implemented and CI-verified** (run 50660377935), awaiting archive. **T8 (Vue shell) and T9 (dashboard pages) are implemented** under their approved OpenSpec changes and locally verified (Vitest/MSW + build); the first compose/Playwright CI run ([50667019942](https://github.com/Saumojit30/adPilot/actions/runs/50667019942)) **failed** compose-smoke (Api never became ready — seed-on-startup was fatal when first-boot migrations timed out); a bounded-retry fix is implemented locally and awaits CI verification on the next push. Build + web jobs were green in that run. Everything from T10 onward is planned, not built, and is labelled as such throughout this README.
 
 ## Overview
 
@@ -244,7 +244,7 @@ Package versions are pinned centrally in `Directory.Packages.props`; nullable re
 | T6 upsert/claim/index under RLS, concurrent queue, migration, audit grant, worker loop | ✅ CI-verified | Run 50658275939 |
 | T7 SQL aggregation values, RLS + warm-cache isolation, index migration, real Redis invalidation/TTL/fail-open | ✅ CI-verified | Run 50660377935 |
 | T8/T9 web shell + dashboard (Vitest/MSW client logic, build) | ✅ Locally verified | Vitest 33/33, lint/typecheck/build clean (2026-12-21, T9) |
-| Compose nginx serving + Playwright real-stack smoke (login/switch, seeded KPIs, drill-down) | ⚠️ CI-pending | Written; verified on next push |
+| Compose nginx serving + Playwright real-stack smoke (login/switch, seeded KPIs, drill-down) | ❌ CI failed, fix pending CI | [Run 50667019942](https://github.com/Saumojit30/adPilot/actions/runs/50667019942): build+web green, compose-smoke Api never ready (seed-on-startup fatal after migration timeout); bounded-retry fix local, unverified until next CI run |
 | ELK profile | ⚠️ Unverified | Full wiring is T15 |
 
 Local identity/tenant API tests run against EF Core SQLite in-memory as a substitute database: they prove endpoint, token, and filter logic only, and prove nothing about SQL Server RLS — that proof comes from the CI Testcontainers suite.
@@ -261,8 +261,8 @@ Local identity/tenant API tests run against EF Core SQLite in-memory as a substi
 | T5 | Connector interface, mock connectors, seed generator | ✅ Implemented, CI-verified, awaiting archive |
 | T6 | Normalizer, idempotent upsert, SyncRun, worker job | ✅ Implemented, CI-verified, awaiting archive |
 | T7 | Analytics API with Redis cache | ✅ Implemented, CI-verified, awaiting archive |
-| T8 | Vue shell: login, org switch, guards, API client | ✅ Implemented, locally verified; compose/Playwright CI pending push |
-| T9 | Vue dashboard pages | ✅ Implemented, locally verified; Playwright CI pending push |
+| T8 | Vue shell: login, org switch, guards, API client | ⚠️ Implemented, locally verified; compose/Playwright CI failed (run 50667019942), fix pending CI |
+| T9 | Vue dashboard pages | ⚠️ Implemented, locally verified; Playwright CI pending (blocked by same compose failure) |
 | T10 | Anomaly detector + alerts API | Planned |
 | T11 | Vue alerts screen | Planned |
 | T12 | MCP server: tools, token validation, security tests | Planned |

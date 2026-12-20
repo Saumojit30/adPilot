@@ -88,3 +88,30 @@ green. Archive (7.3) left open until CI green + user review.
   local-vs-CI split
 - [ ] 7.3 Archive change after CI green + user review
   (with T4–T7 batch if still pending)
+
+## 8. Bugfix — compose-smoke seed-on-startup (CI run 50667019942)
+
+First compose/Playwright CI run failed: build + web green,
+compose-smoke Api never ready. Diagnosis: `Seed:Enabled` seeding
+in `Program.cs` was fatal/uncaught while startup migrations
+swallow failures (2-min timeout); a transient first-boot
+migration timeout/failure left the seeder facing a missing
+schema, the Api exited before `app.Run`, readiness never
+answered. Fix (T5 seed behaviour, surfaced by T8 CI):
+
+- [x] 8.1 `SeedStartupRetry`: bounded retry (12 × 5 s, each
+  attempt logged with reason) on `SqlException` /
+  `DbUpdateException`; migrations re-applied before each retry;
+  fresh DI scope per attempt; exhausting retries throws (never
+  silently serve unseeded when seed explicitly enabled);
+  non-transient failures not retried
+- [x] 8.2 Startup migration timeout 2 min → 5 min
+- [x] 8.3 CI compose-smoke dumps `docker compose ps -a` before
+  logs on failure (exited-vs-unhealthy visible); sync stays
+  enabled (T9 Playwright polls for Worker-synced metrics)
+- [x] 8.4 Regression tests: unit retry logic (fail-twice-then-
+  succeed, exhaust-throws, non-transient no-retry) +
+  Testcontainers seed-on-fresh-schema-less-DB self-heal
+  (skips locally, runs in CI)
+- [ ] 8.5 CI compose-smoke + Playwright green on next push —
+  UNVERIFIED until then; archive (7.3) stays blocked on it

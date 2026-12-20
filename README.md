@@ -1,56 +1,188 @@
 # AdPilot
 
-Multi-tenant ad analytics platform unifying Google Ads, Meta Ads and
-Amazon Ads: mock connectors, ingestion/normalization, analytics dashboard,
-anomaly detection, MCP-secured AI reports and budget recommendations.
+**Multi-tenant ad analytics platform unifying Google Ads, Meta Ads, and Amazon Ads** — ingestion and normalization, analytics dashboard, anomaly alerts, MCP-secured AI reports, and budget recommendations, built as a .NET 10 modular monolith with database-enforced tenant isolation.
 
-Source of truth: [`docs/prd.md`](docs/prd.md) and the engineering pack in
-[`docs/`](docs/) (`architecture.md`, `data-model.md`, `api-contract.md`,
-`mcp-design.md`, `task-backlog.md`). Requirement IDs (FR/NFR/US/SEC/ADR)
-in code and tests refer to those documents.
+[![CI](https://github.com/Saumojit30/adPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Saumojit30/adPilot/actions/workflows/ci.yml)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+![SQL Server 2022](https://img.shields.io/badge/SQL%20Server-2022-CC2927)
+![Vue 3 planned](https://img.shields.io/badge/Vue%203-planned-42B883)
+![Python FastAPI planned](https://img.shields.io/badge/FastAPI-planned-009688)
 
-Development from T2 onward uses OpenSpec (proposal before code, one
-change per task): baseline specs of current behaviour live in
-[`openspec/specs/`](openspec/specs/), the active change proposal in
-[`openspec/changes/`](openspec/changes/), and project conventions in
-[`openspec/project.md`](openspec/project.md). `openspec validate --all`
-must pass before committing.
+> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived** — scaffold, schema + row-level security, authentication + organizations, and tenant-context isolation plumbing. The T4 proposal (roles, invitations, org switching, audit) is in progress. Everything from T4 onward is planned, not built, and is labelled as such throughout this README.
 
-**Status: Tasks T2 (authentication + organizations) and T3 (tenant
-context + isolation plumbing) implemented and archived** (OpenSpec
-changes `t2-auth-organizations` and `t3-tenant-context`, approved
-2026-12-20, archived after CI verification — GitHub Actions run
-50643723645 on commit 11f8e86, both jobs success). T2: register, login, refresh with rotation + reuse
-detection, logout, create-organization, `GET /me`. T3: tenant identity
-only from validated claims or explicit job scope, EF global query
-filter over all 14 protected entities (Membership dual predicate),
-SaveChanges stamp/reject rules, session-context connection interceptor,
-`TenantScopedSql` raw-SQL door, permission scaffolding
-(`adaccounts.read`), and the sample `GET /api/v1/ad-accounts` endpoint.
-Invitations/switching/audit are T4; frontend and the Python AI service
-arrive in later tasks (see `docs/task-backlog.md`).
+## Overview
 
-## Prerequisites
+Agencies and in-house teams run campaigns across Google, Meta, and Amazon, each with its own API, field names, and currency conventions. AdPilot connects those accounts per organization (tenant), normalizes daily campaign metrics into one schema, and serves analytics, anomaly alerts, and AI-written reports on top — with tenant isolation enforced at two independent barriers so one organization's data can never surface in another's dashboard, cache, or AI report.
 
-- .NET SDK 10.0.x (pinned in `global.json`)
-- Docker + Docker Compose (for SQL Server 2022, Redis, and the full stack)
-- Node 22 and Python 3.12 later (Vue web app T8, AI service T13)
+### Built today (T0–T3)
 
-## Run
+- **Modular monolith** — six .NET projects with a strict inward dependency rule, enforced by an architecture test that fails the build on a forbidden reference.
+- **Schema + row-level security** — 17-table EF Core model, composite tenant foreign keys, and model-generated SQL Server RLS (FILTER + BLOCK predicates) over all 14 protected tables.
+- **Dual-predicate Membership RLS (ADR-009)** — membership reads allow the session organization *or* user context (so login can find your organizations before a tenant exists); writes require organization context only, so a user can never insert themselves into another organization.
+- **Authentication + organizations** — register, login, create-organization, `GET /me`; 15-minute JWT access tokens (HS256) carrying `org_id`/`role`, rotating refresh tokens stored hashed with reuse detection that revokes the token chain.
+- **Tenant-context plumbing** — tenant identity comes only from validated token claims or explicit job scopes, never from request body/query/headers; EF Core global query filters, SaveChanges stamp/reject rules, a session-context connection interceptor (read-only, explicit NULL when absent, so pooled connections cannot leak tenants), and one guarded raw-SQL door (`TenantScopedSql`).
+- **Cross-cutting** — Serilog structured JSON logs with correlation IDs, RFC 9457 problem details with stable error codes, health/readiness endpoints, OpenAPI in Development, Docker Compose stack, GitHub Actions CI with Testcontainers integration tests against real SQL Server.
 
-Full stack (SQL Server, Redis, API, Worker, MCP):
+### Planned (not built yet)
+
+| Capability | Task |
+| --- | --- |
+| Roles, invitations, org switching, audit log | T4 |
+| Mock Google/Meta/Amazon connectors + seed data | T5 |
+| Normalizer, idempotent ingestion, sync worker | T6 |
+| Analytics API + Redis cache | T7 |
+| Vue 3 dashboard (login, org switch, charts, alerts) | T8/T9/T11 |
+| Statistical anomaly detection + alerts API | T10 |
+| MCP tool server with per-tenant token validation | T12 |
+| Python FastAPI AI service (number-validated reports) | T13/T14 |
+| ELK log aggregation profile | T15 (droppable) |
+| Rule-based budget recommendations | T16 (droppable) |
+
+## Architecture
+
+Dashed nodes are planned components that do not exist in code yet.
+
+```mermaid
+flowchart TB
+    subgraph clients["Clients"]
+        VUE["Vue 3 dashboard<br/>(planned, T8/T9)"]
+        API_C["API consumers"]
+    end
+
+    subgraph hosts[".NET 10 hosts"]
+        API["AdPilot.Api<br/>REST API :5000"]
+        WORKER["AdPilot.Worker<br/>background jobs"]
+        MCP["AdPilot.Mcp<br/>MCP server :5100<br/>(health only today; tools T12)"]
+    end
+
+    subgraph layers["Modular monolith layers"]
+        APP["AdPilot.Application<br/>use cases, DTOs, interfaces"]
+        DOM["AdPilot.Domain<br/>entities, invariants, no dependencies"]
+        INFRA["AdPilot.Infrastructure<br/>EF Core, Dapper, Redis, connectors"]
+    end
+
+    subgraph data["Data"]
+        SQL[("SQL Server 2022<br/>shared schema + RLS<br/>14 protected tables")]
+        REDIS[("Redis<br/>aggregate cache, T7")]
+    end
+
+    subgraph external["External / planned"]
+        ADS["Google / Meta / Amazon Ads<br/>mock connectors (planned, T5)"]
+        AI["Python FastAPI AI service<br/>(planned, T13)"]
+        ELK["ELK profile<br/>Elasticsearch, Logstash, Kibana<br/>(optional, unverified, T15)"]
+    end
+
+    VUE --> API
+    API_C --> API
+    API --> APP
+    WORKER --> APP
+    MCP --> APP
+    APP --> DOM
+    INFRA --> APP
+    API --> INFRA
+    WORKER --> INFRA
+    MCP --> INFRA
+    INFRA --> SQL
+    INFRA --> REDIS
+    WORKER -.->|"sync (planned)"| ADS
+    API -.->|"report request (planned)"| AI
+    AI -.->|"MCP tools, tenant-scoped token (planned)"| MCP
+    API -.->|"JSON logs"| ELK
+    WORKER -.->|"JSON logs"| ELK
+
+    classDef planned stroke-dasharray: 5 5,fill:#f6f8fa,color:#57606a;
+    class VUE,ADS,AI,ELK planned;
+```
+
+Dependency rule: references point inward only — `Api`/`Worker`/`Mcp` → `Infrastructure` + `Application` → `Domain` → nothing. A unit test parses every project file and fails the build on a forbidden reference.
+
+### Tenancy and security model
+
+Isolation is defense-in-depth; either barrier alone failing does not expose another tenant's rows.
+
+1. **Application barrier** — an ambient tenant context populated only from validated JWT claims (or an explicit per-organization job scope) drives EF Core global query filters over all 14 protected entities. SaveChanges stamps `OrganizationId` when empty and rejects mismatched, context-less, or cross-tenant writes before any SQL runs. Cross-tenant IDs return the same 404 as nonexistent ones. Production `IgnoreQueryFilters` is scan-enforced at zero call sites.
+2. **Database barrier** — a connection interceptor sets read-only `SESSION_CONTEXT` (`OrganizationId`, `UserId`) on every connection, with explicit NULL when absent. SQL Server RLS FILTER predicates hide other tenants' rows even if a query forgets its predicate; BLOCK predicates reject cross-tenant inserts/updates. Membership uses the dual predicate described above (ADR-009).
+3. **Authorization** — controllers declare permissions (e.g. `adaccounts.read`), never roles; a role→permission map resolves Viewer/Analyst/Admin/Owner. The full matrix lands with T4.
+4. **Raw SQL** — analytics reads (Dapper, from T7) go through one helper that requires a tenant context and injects the organization parameter itself; caller-supplied organization IDs are rejected, and architecture scans confine raw SQL to an allow-list.
+
+Known limits are documented honestly in the specs: session context is application-asserted, so the barriers stop forgotten predicates and cross-tenant IDs, not a compromised application or a leaked migrator login. The two-login model keeps the app login DML-only (audit log insert/select only); migrations run as a separate owner login.
+
+## Tech stack
+
+| Area | Technology | Status |
+| --- | --- | --- |
+| API / Worker / MCP hosts | C# on .NET 10, ASP.NET Core | Built |
+| Data access | EF Core (commands), Dapper (analytics reads) | EF built; Dapper helper built, analytics T7 |
+| Database | SQL Server 2022, shared-schema multi-tenancy + RLS | Built, CI-verified |
+| Cache | Redis | In Compose; used from T7 |
+| Auth | JWT HS256 access tokens, rotating hashed refresh tokens, PBKDF2 password hashing | Built |
+| Logging | Serilog structured JSON, correlation IDs | Built |
+| Frontend | Vue 3 + TypeScript + Vite + Pinia | Planned (T8) |
+| AI service | Python FastAPI, MCP client, LLM adapter, number validator | Planned (T13) |
+| Log aggregation | Elasticsearch / Logstash / Kibana (Compose profile) | Planned, unverified (T15) |
+| Tests | xunit v3, Reqnroll BDD, Testcontainers (real SQL Server) | Built, run in CI |
+| CI/CD | GitHub Actions: build, unit/BDD/integration tests, compose smoke | Built, green |
+| Spec workflow | OpenSpec — proposal before code, one change per task | In use since T2 |
+
+## Repository layout
+
+```
+docs/                           PRD + engineering pack (source of truth)
+openspec/
+  specs/                        baseline specs: foundation, identity,
+                                tenancy-rls, tenant-context
+  changes/                      active change proposals
+  changes/archive/              completed changes (T2, T3)
+src/
+  AdPilot.Domain/               entities/invariants; no dependencies
+  AdPilot.Application/          use cases, DTOs, interfaces
+  AdPilot.Infrastructure/       EF Core, Dapper, Redis, connectors
+  AdPilot.Api/                  HTTP API host (port 5000)
+  AdPilot.Worker/               background jobs host
+  AdPilot.Mcp/                  MCP server host (port 5100)
+tests/
+  AdPilot.UnitTests/            unit + architecture tests
+  AdPilot.IntegrationTests/     Testcontainers integration tests
+  AdPilot.Specs/                Reqnroll BDD scenarios
+deploy/                         docker-compose.yml, Dockerfiles,
+                                SQL login/migration scripts, ELK profile
+```
+
+## Getting started
+
+### Prerequisites
+
+- Docker + Docker Compose (SQL Server 2022 needs ~2 GB RAM)
+- .NET SDK 10.0.x for local development (pinned in `global.json`)
+
+### Run the full stack
 
 ```bash
 cp deploy/.env.example deploy/.env   # set a local MSSQL_SA_PASSWORD
 docker compose -f deploy/docker-compose.yml up --build
-# API:    http://localhost:5000/api/v1/health/live
-# Ready:  http://localhost:5000/api/v1/health/ready
-# MCP:    http://localhost:5100/health/live
-# ELK (optional): docker compose -f deploy/docker-compose.yml --profile elk up
 ```
 
-API only, without Docker (readiness will report 503 naming the missing
-dependencies, which is the correct behaviour):
+| Service | URL / port |
+| --- | --- |
+| API health (live) | http://localhost:5000/api/v1/health/live |
+| API readiness (SQL Server + Redis) | http://localhost:5000/api/v1/health/ready |
+| MCP health | http://localhost:5100/health/live |
+| SQL Server | localhost:1433 |
+| Redis | localhost:6379 |
+
+Optional ELK profile (unverified, full wiring is T15):
+
+```bash
+docker compose -f deploy/docker-compose.yml --profile elk up
+```
+
+Every response carries an `X-Correlation-Id` (echoed if you send one); logs are structured JSON with service name and correlation ID. OpenAPI is served in Development at `/openapi/v1.json`.
+
+Auth secrets: `Auth:SigningKey` (≥ 32 characters) comes from environment/user-secrets (`Auth__SigningKey`, see `deploy/.env.example`) and is never committed. Outside Development the API fails fast without it; in Development an ephemeral per-process key is generated if unset. No secrets are committed anywhere in this repo; local credentials live in the git-ignored `deploy/.env`.
+
+### Run the API without Docker
+
+Readiness will correctly report 503 naming the missing dependencies:
 
 ```bash
 dotnet run --project src/AdPilot.Api
@@ -58,128 +190,65 @@ curl -i http://localhost:5000/api/v1/health/live
 curl -i http://localhost:5000/api/v1/health/ready
 ```
 
-Every response carries `X-Correlation-Id` (echoed if you send one), and
-logs are structured JSON with `ServiceName` and `CorrelationId`.
-OpenAPI is served in Development at `/openapi/v1.json`.
-
-Auth configuration (`Auth:*`, T2): `Auth:Issuer`, `Auth:Audience`,
-`Auth:AccessTokenMinutes` (15), `Auth:RefreshTokenDays` (7) in
-`appsettings.json`; `Auth:SigningKey` is a secret (at least 32
-characters) supplied via user-secrets/environment locally
-(`Auth__SigningKey`, see `deploy/.env.example`) and Key Vault on Azure —
-never committed. Outside Development the API fails fast without it; in
-Development an ephemeral per-process key is generated if unset.
-
-## Test
+## Development
 
 ```bash
 dotnet build adpilot.sln -warnaserror
-dotnet test tests/AdPilot.UnitTests        # incl. architecture dependency-rule test
+dotnet test tests/AdPilot.UnitTests        # incl. architecture + tenancy scans
 dotnet test tests/AdPilot.Specs            # Reqnroll BDD scenarios
-dotnet test tests/AdPilot.IntegrationTests # Testcontainers; needs Docker (runs in CI)
+dotnet test tests/AdPilot.IntegrationTests # Testcontainers; needs Docker
 ```
 
-CI (`.github/workflows/ci.yml`) restores, builds with warnings as errors,
-runs unit + spec + integration tests, and validates the compose file.
+Package versions are pinned centrally in `Directory.Packages.props`; nullable reference types and warnings-as-errors are on for every project.
 
-## Repository layout
+**Spec-driven workflow:** development from T2 onward uses [OpenSpec](openspec/project.md) — proposal, design, and tasks are reviewed and approved before any code, one change per backlog task, and `openspec validate --all` must pass before committing. Baseline specs in [`openspec/specs/`](openspec/specs/) describe what the code actually does today, including honestly labelled unverified behaviour.
 
-```
-docs/                       PRD + engineering pack (source of truth)
-src/AdPilot.Domain/         entities/invariants; no dependencies, no packages
-src/AdPilot.Application/    use cases, DTOs, interfaces  -> Domain
-src/AdPilot.Infrastructure/ EF/Dapper, Redis, connectors, health checks -> Application
-src/AdPilot.Api/            HTTP API host (port 5000)    -> Infrastructure + Application
-src/AdPilot.Worker/         background jobs host         -> Infrastructure + Application
-src/AdPilot.Mcp/            MCP tool server host (5100)  -> Infrastructure + Application
-tests/AdPilot.UnitTests/        unit + architecture tests
-tests/AdPilot.IntegrationTests/ Testcontainers integration tests
-tests/AdPilot.Specs/            Reqnroll BDD scenarios (PRD user stories)
-deploy/                     docker-compose.yml, Dockerfiles, ELK profile, .env.example
-```
+**CI:** GitHub Actions restores, builds with warnings as errors, runs unit + BDD + Testcontainers integration tests (real SQL Server, so RLS enforcement is proven, not assumed), validates the Compose file, and runs a compose-smoke job that builds the Dockerfiles, brings the stack up, and requires API readiness to report SQL Server + Redis healthy. Test counts are published to each run's step summary.
 
-Dependency rule: references point inward only. A unit test parses every
-`src/*.csproj` and fails the build on a forbidden reference
-(`tests/AdPilot.UnitTests/ArchitectureTests.cs`).
+## Verification status
 
-Package versions are pinned centrally in `Directory.Packages.props`;
-`Directory.Build.props` enables nullable reference types and
-warnings-as-errors for every project.
+| Claim | Status | Evidence |
+| --- | --- | --- |
+| Build, unit tests, BDD specs | ✅ Verified | CI + local: build 0 warnings/errors; UnitTests 101/101, Specs 8/8 (2026-12-20) |
+| Migration applies to real SQL Server | ✅ CI-verified | [Run 50643723645](https://github.com/Saumojit30/adPilot/actions/runs/50643723645), commit `11f8e86` |
+| RLS enforcement incl. dual-predicate Membership | ✅ CI-verified | Testcontainers integration step, same run |
+| Pooled-connection tenant leak, `IgnoreQueryFilters` backstop, session-context read-only | ✅ CI-verified | Testcontainers integration step, same run |
+| `docker compose up` end-to-end + readiness | ✅ CI-verified | compose-smoke job, same run |
+| ELK profile | ⚠️ Unverified | Full wiring is T15 |
 
-## Verification status (T3 + CI, honest)
+Local identity/tenant API tests run against EF Core SQLite in-memory as a substitute database: they prove endpoint, token, and filter logic only, and prove nothing about SQL Server RLS — that proof comes from the CI Testcontainers suite.
 
-Verified on the development VM (.NET SDK 10.0.405, no Docker available):
+## Roadmap
 
-- `dotnet build adpilot.sln` — succeeds, 0 warnings / 0 errors.
-- Tests (2026-12-20): UnitTests 101/101 (schema/RLS model tests, T2
-  identity, T3 tenant context/filter/SaveChanges/TenantScopedSql/
-  ad-accounts API + architecture source scans with synthetic-violation
-  proofs), Specs (Reqnroll) 8/8, IntegrationTests 1 passed + 26 skipped
-  (RLS, auth-bootstrap and T3 tenant-context suites skip with reason
-  where Docker is absent). `openspec validate --all` 4/4. Test
-  projects use xunit v3 on Microsoft.Testing.Platform.
-- Identity/tenant API tests run against EF Core SQLite in-memory as a
-  substitute database: they prove endpoint/token/filter logic only
-  and prove NOTHING about SQL Server RLS, SESSION_CONTEXT, pooled-
-  connection behaviour, or the ADR-009 bootstrap predicates. Those
-  run in CI (Testcontainers).
-- Offline migration proof: `dotnet ef migrations script --idempotent`
-  output committed at `deploy/sql/initial-create.sql` — 17 tables,
-  composite tenant FKs, named indexes, enum/measure check constraints,
-  and FILTER + BLOCK(insert/update) predicates for all 14 protected
-  tables, generated from the EF model (`ITenantOwned` /
-  `IBridgeTenantOwned`), not hand-listed.
-- Membership has dual-predicate RLS (ADR-009): reads allow the session
-  OrganizationId OR UserId context (login sets UserId only, after
-  password verification, so a user sees exactly their own memberships);
-  writes require the OrganizationId context, so user context alone can
-  never insert/update a membership. Bootstrap writes (org creation,
-  invitation accept) set the org context server-side in T2/T3.
-- API run locally: `/api/v1/health/live` 200; `/api/v1/health/ready` 503
-  naming `sqlserver` and `redis` (absent here, failing fast as designed);
-  `X-Correlation-Id` generated and echoed; JSON log lines carry
-  `ServiceName` + `CorrelationId`.
-- MCP host `/health/live` 200; Worker starts and logs.
+| Task | Scope | Status |
+| --- | --- | --- |
+| T0 | Repo scaffold, Compose, health, CI | ✅ Done |
+| T1 | Schema migrations + row-level security | ✅ Done |
+| T2 | Register, login, refresh, create organization | ✅ Done, archived |
+| T3 | Tenant context, EF filter, session context | ✅ Done, archived |
+| T4 | Roles, invitations, switch organization, audit | 📝 Proposal in progress |
+| T5 | Connector interface, mock connectors, seed generator | Planned |
+| T6 | Normalizer, idempotent upsert, SyncRun, worker job | Planned |
+| T7 | Analytics API with Redis cache | Planned |
+| T8 | Vue shell: login, org switch, guards, API client | Planned |
+| T9 | Vue dashboard pages | Planned |
+| T10 | Anomaly detector + alerts API | Planned |
+| T11 | Vue alerts screen | Planned |
+| T12 | MCP server: tools, token validation, security tests | Planned |
+| T13 | AI service: MCP client, LLM adapter, validator | Planned |
+| T14 | Reports API + UI | Planned |
+| T15 | Structured logging checks + ELK profile | Planned (droppable) |
+| T16 | Budget recommendations (rule-based) | Planned (droppable) |
 
-Verified in GitHub Actions (GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20), both jobs success):
+## Documentation
 
-- `docker compose up` end-to-end (compose-smoke job): Dockerfiles
-  built, stack up, Api readiness reporting SQL Server + Redis
-  healthy, Mcp health OK.
-- Migration applying to real SQL Server and RLS enforcement at
-  runtime, via the Testcontainers integration step (RLS, T2
-  auth-bootstrap, T3 IgnoreQueryFilters backstop, pool-size-1 leak
-  test, interceptor readback). These suites skip locally (no Docker
-  on the dev VM) and run in CI. Exact CI test counts are not
-  readable without auth (run logs), so none are claimed; CI now
-  appends each test step's summary to the run's step summary for
-  future runs.
+- [Product requirements](docs/prd.md) — problem, users, functional/non-functional requirements
+- [Architecture](docs/architecture.md) — structure, cross-cutting design, ADRs (incl. ADR-009 dual-predicate Membership)
+- [Data model](docs/data-model.md) — tables, tenancy enforcement in SQL
+- [API contract](docs/api-contract.md) — endpoints the frontend will call
+- [MCP design](docs/mcp-design.md) — how the AI reads data safely
+- [Task backlog](docs/task-backlog.md) — T0–T16 with acceptance criteria
+- [OpenSpec baseline specs](openspec/specs/) — foundation, identity, tenancy-rls, tenant-context
+- [Project conventions](openspec/project.md) — workflow, environment constraints, verification honesty rules
 
-NOT verified yet:
-
-- ELK profile (full wiring is T15).
-
-No secrets are committed: local credentials come from `deploy/.env`
-(git-ignored) or environment variables.
-
-## What could still bypass the tenant filter (T3)
-
-- Raw SQL satisfying the `@OrganizationId` token check without a real
-  predicate (token in a comment/string): RLS backstops it on SQL
-  Server; on SQLite nothing catches it — SQLite results are never
-  isolation proof.
-- `IgnoreQueryFilters` added later without allow-list review:
-  architecture-scan gated (zero production sites today), RLS-backstopped,
-  still a code-review item.
-- Non-tenant tables (Organization/AppUser/RefreshToken) have no filter
-  and no RLS: org rows must only ever be loaded via the context org id
-  or membership joins, never a client-supplied id.
-- Ambient scope misuse: beginning a scope after the connection opened,
-  parallel multi-tenant fan-out, or forgetting disposal in a long-lived
-  flow. Tests pin the supported patterns; misuse remains possible in
-  future job code.
-- Session context is app-asserted: filter + RLS protect against
-  forgotten predicates and cross-tenant ids, not against a compromised
-  application or a leaked migrator login.
-- Cached data (Redis, T7) and MCP tool arguments (T12) are future
-  tenant surfaces; both inherit "tenant only from context/token".
+Requirement IDs (FR/NFR/US/SEC/ADR) cited in code, tests, and proposals refer to these documents, which are the source of truth.

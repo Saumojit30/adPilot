@@ -40,3 +40,40 @@ jobs:
         env:
           MSSQL_SA_PASSWORD: "CiOnly_LocalDev1!"
         run: docker compose -f deploy/docker-compose.yml config --quiet
+
+  # Real compose-up smoke: builds the Dockerfiles, starts SQL Server + Redis,
+  # applies migrations on Api startup (dev-only sa path), and requires the
+  # readiness endpoint to report both dependencies healthy.
+  compose-smoke:
+    runs-on: ubuntu-latest
+    env:
+      MSSQL_SA_PASSWORD: "CiOnly_LocalDev1!"
+      ADPILOT_AUTH_SIGNING_KEY: "ci-only-signing-key-at-least-32-chars-long"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compose up (build)
+        run: docker compose -f deploy/docker-compose.yml up --build -d
+
+      - name: Wait for Api readiness (SQL Server + Redis healthy)
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:5000/api/v1/health/ready; then
+              echo "Api ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Api did not become ready in time"
+          exit 1
+
+      - name: Mcp health
+        run: curl -fsS http://localhost:5100/health/live
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs --no-color
+
+      - name: Compose down
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml down -v

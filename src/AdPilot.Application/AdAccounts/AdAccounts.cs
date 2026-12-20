@@ -1,3 +1,4 @@
+using AdPilot.Application.Analytics;
 using AdPilot.Application.Connectors;
 using AdPilot.Application.Identity;
 using AdPilot.Application.MembershipAccess;
@@ -133,7 +134,8 @@ public sealed class ConnectAdAccount(
     ITenantContext tenant,
     IAdAccountStore store,
     IChannelConnectorFactory connectors,
-    ICredentialProtector protector)
+    ICredentialProtector protector,
+    IAnalyticsCacheInvalidator cacheInvalidator)
 {
     public async Task<IdentityResult<AdAccountDto>> ExecuteAsync(
         ConnectAdAccountRequest request, RequestAuditContext audit,
@@ -199,6 +201,8 @@ public sealed class ConnectAdAccount(
             await store.ReconnectAsync(
                 existing.Id, encrypted, displayName, discovered.Currency,
                 reconnectAudit, ct);
+            // Account set changed: cached aggregates are stale (T7 §6).
+            await cacheInvalidator.InvalidateAsync(organizationId, ct);
             var reconnected = await store.FindByIdAsync(existing.Id, ct);
             return IdentityResult<AdAccountDto>.Success(reconnected!, status: 201);
         }
@@ -230,6 +234,7 @@ public sealed class ConnectAdAccount(
                 "This ad account is already connected.");
         }
 
+        await cacheInvalidator.InvalidateAsync(organizationId, ct);
         return IdentityResult<AdAccountDto>.Success(
             AdAccountMapping.ToDto(account), status: 201);
     }
@@ -246,7 +251,8 @@ public sealed class ConnectAdAccount(
 /// the identical 404; already-disconnected without purge is 409.
 /// </summary>
 public sealed class DisconnectAdAccount(
-    ITenantContext tenant, IAdAccountStore store)
+    ITenantContext tenant, IAdAccountStore store,
+    IAnalyticsCacheInvalidator cacheInvalidator)
 {
     public async Task<IdentityResult<bool>> ExecuteAsync(
         Guid id, bool purge, RequestAuditContext audit, CancellationToken ct)
@@ -256,6 +262,12 @@ public sealed class DisconnectAdAccount(
             organizationId, tenant.UserId, AuditActions.AdAccountDisconnected,
             id.ToString(), audit, ("purged", purge));
         var outcome = await store.DisconnectAsync(id, purge, auditEntry, ct);
+        if (outcome == DisconnectOutcome.Done)
+        {
+            // Disconnect/purge changes channel rows (T7 §6).
+            await cacheInvalidator.InvalidateAsync(organizationId, ct);
+        }
+
         return outcome switch
         {
             DisconnectOutcome.Done => IdentityResult<bool>.Success(true),

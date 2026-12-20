@@ -88,6 +88,11 @@ jobs:
       - name: Mcp health
         run: curl -fsS http://localhost:5100/health/live
 
+      - name: Analytics endpoint gated (cache-enabled stack)
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5000/api/v1/analytics/overview)
+          test "$code" = "401"
+
       - name: Dump compose logs on failure
         if: failure()
         run: docker compose -f deploy/docker-compose.yml logs --no-color

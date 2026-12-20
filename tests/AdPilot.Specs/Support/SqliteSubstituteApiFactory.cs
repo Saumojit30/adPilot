@@ -16,7 +16,7 @@ namespace AdPilot.Specs.Support;
 /// the ADR-009 bootstrap predicates — that verification is the CI
 /// Testcontainers suite, labelled unverified locally.
 /// </summary>
-public sealed class SqliteSubstituteApiFactory : WebApplicationFactory<Program>
+public class SqliteSubstituteApiFactory : WebApplicationFactory<Program>
 {
     public const string TestSigningKey =
         "test-only-signing-key-for-local-api-tests-0123456789abcdef";

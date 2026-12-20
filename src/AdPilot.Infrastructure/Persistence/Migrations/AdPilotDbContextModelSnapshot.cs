@@ -409,7 +409,7 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizationId", "MetricDate")
                         .HasDatabaseName("IX_Metric_Org_Date");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("OrganizationId", "MetricDate"), new[] { "Spend", "Clicks", "Impressions", "Conversions", "ConversionValue" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("OrganizationId", "MetricDate"), new[] { "Spend", "Clicks", "Impressions", "Conversions", "ConversionValue", "FxRate", "CampaignId" });
 
                     b.HasIndex("OrganizationId", "SyncRunId");
 

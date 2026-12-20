@@ -24,6 +24,7 @@ public static class Permissions
     public const string MembersRoleChange = "members.role.change";
     public const string MembersRemove = "members.remove";
     public const string AuditRead = "audit.read";
+    public const string AnalyticsRead = "analytics.read";
 
     /// <summary>Every permission, for policy registration and matrix tests.</summary>
     public static readonly IReadOnlyList<string> All =
@@ -37,26 +38,28 @@ public static class Permissions
         MembersRoleChange,
         MembersRemove,
         AuditRead,
+        AnalyticsRead,
     ];
 
     private static readonly IReadOnlyDictionary<Role, string[]> Map =
         new Dictionary<Role, string[]>
         {
-            [Role.Viewer] = [AdAccountsRead, OrganizationsCurrentRead],
-            [Role.Analyst] = [AdAccountsRead, OrganizationsCurrentRead],
+            [Role.Viewer] = [AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead],
+            [Role.Analyst] = [AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead],
             // T5: adaccounts.write Admin+ (FR-2.1/US-2; Analyst 403).
             // T6: adaccounts.sync Admin+ (catalogue role D, decision 3).
+            // T7: analytics.read Viewer+ (catalogue role V, FR-4).
             [Role.Admin] =
             [
                 AdAccountsRead, AdAccountsWrite, AdAccountsSync,
                 OrganizationsCurrentRead,
-                MembersRead, InvitationsManage, AuditRead,
+                MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
             ],
             [Role.Owner] =
             [
                 AdAccountsRead, AdAccountsWrite, AdAccountsSync,
                 OrganizationsCurrentRead,
-                MembersRead, InvitationsManage, AuditRead,
+                MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
                 MembersRoleChange, MembersRemove,
             ],
         };

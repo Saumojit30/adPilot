@@ -350,6 +350,8 @@ public sealed class DailyCampaignMetricConfiguration
         builder.HasIndex(e => new { e.OrganizationId, e.CampaignId, e.MetricDate })
             .IsUnique()
             .HasDatabaseName("UX_Metric_Natural");
+        // T7: include FxRate + CampaignId so reporting-currency sums
+        // and campaign grouping stay index-only (design §4).
         builder.HasIndex(e => new { e.OrganizationId, e.MetricDate })
             .IncludeProperties(e => new
             {
@@ -358,6 +360,8 @@ public sealed class DailyCampaignMetricConfiguration
                 e.Impressions,
                 e.Conversions,
                 e.ConversionValue,
+                e.FxRate,
+                e.CampaignId,
             })
             .HasDatabaseName("IX_Metric_Org_Date");
         builder.HasOne(e => e.Campaign).WithMany()

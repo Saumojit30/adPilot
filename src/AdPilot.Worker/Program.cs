@@ -1,4 +1,5 @@
 using AdPilot.Application.Tenancy;
+using AdPilot.Infrastructure.Analytics;
 using AdPilot.Infrastructure.Connectors;
 using AdPilot.Infrastructure.Ingestion;
 using AdPilot.Infrastructure.MembershipAccess;
@@ -39,6 +40,8 @@ try
     // Audit writer for sync lifecycle rows (fail-closed, T4 rule).
     builder.Services.AddAdPilotMembershipAccess();
     builder.Services.AddAdPilotIngestion(builder.Configuration);
+    // T7: sync success invalidates cached analytics aggregates.
+    builder.Services.AddAdPilotAnalytics(builder.Configuration);
     builder.Services.AddHostedService<SyncWorkerService>();
     var host = builder.Build();
     await host.RunAsync();

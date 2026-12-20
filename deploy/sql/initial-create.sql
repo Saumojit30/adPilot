@@ -786,3 +786,32 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220174522_T7AnalyticsIndex'
+)
+BEGIN
+    DROP INDEX [IX_Metric_Org_Date] ON [DailyCampaignMetric];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220174522_T7AnalyticsIndex'
+)
+BEGIN
+    CREATE INDEX [IX_Metric_Org_Date] ON [DailyCampaignMetric] ([OrganizationId], [MetricDate]) INCLUDE ([Spend], [Clicks], [Impressions], [Conversions], [ConversionValue], [FxRate], [CampaignId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220174522_T7AnalyticsIndex'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220174522_T7AnalyticsIndex', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

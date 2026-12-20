@@ -13,7 +13,7 @@ The contract is REST over JSON; the machine-readable version is generated as ope
 | Tenant | Never in the path, query or body. It comes from the token; POST /auth/switch-organization (body: organizationId + refreshToken, the single allow-listed tenant-naming request, re-validated against membership) returns a new token pair for another organization |
 | Naming | JSON in camelCase; plural nouns; actions that are not CRUD are sub-resources such as /anomalies/{id}/dismiss |
 | Dates | ISO 8601: yyyy-MM-dd for dates, UTC with Z for timestamps; from and to are inclusive; the range may not exceed 366 days |
-| Money | Object with amount (decimal string) and currency, never a float |
+| Money | Decimal string in the org reporting currency (top-level `currency` field), never a float; corrected in T7 to match the pinned overview example shape below |
 | Pagination | page (from 1) and pageSize (default 25, maximum 100); response envelope has items, page, pageSize, total |
 | Sorting and filters | sort=field or sort=-field; filters are plain query parameters such as channel=meta |
 | Correlation | Client may send X-Correlation-Id; the API returns it on every response |
@@ -94,6 +94,31 @@ Analytics (M4)
 | GET /analytics/campaigns | V | Paged campaign table; filters channel, status, search; sort | FR-4.3 |
 | GET /analytics/campaigns/{id}/daily | V | Daily metrics for one campaign | FR-4.4 |
 | GET /analytics/export | V | CSV of the current table view | FR-4.5 |
+
+Analytics semantics (T7): all five endpoints require
+`analytics.read` (Viewer+); tenant comes only from the token
+(no-org token → 403 `tenant.forbidden`; another tenant's campaign
+id → identical 404). `from`/`to` inclusive, both or neither
+(neither = last 30 days ending yesterday UTC), range ≤366 days;
+unknown metric/groupBy/sort/channel/status values are 400, never
+silently defaulted. Spend/revenue are reporting-currency sums
+(Σ original × per-row stamped FxRate); ratios (ctrPct/cvrPct are
+percent values) are derived from summed values at read time and
+are `null` when the denominator is zero — never a fake 0.
+Overview `changePct` compares the equal-length previous period
+and is null when the previous value is 0 or undefined. Trend and
+campaign-daily zero-fill every date in range with a `hasData`
+flag distinguishing no-rows from rows summing to zero; channel
+trend values sum to the ungrouped total per day. Campaign table
+sorts by whitelist (`-field` descends, default `-spend`), null
+ratios last in both directions, campaign-id tie-break. Overview
+carries `lastSyncUtc`/`isStale` (>36h, NFR-7)/`asOfUtc`, computed
+per request outside the Redis aggregate cache (org+generation
+keyed, invalidated on sync success and account
+connect/disconnect/purge, 15-minute TTL backstop, fail-open to
+the database when Redis is down). CSV export (FR-4.5, priority C)
+is deferred to land with/after the T9 table view — a recorded
+decision, not an oversight.
 
 Anomalies (M5)
 

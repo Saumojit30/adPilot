@@ -17,10 +17,10 @@ change per task): baseline specs of current behaviour live in
 must pass before committing.
 
 **Status: Tasks T2 (authentication + organizations) and T3 (tenant
-context + isolation plumbing) implemented** under OpenSpec changes
-`t2-auth-organizations` and `t3-tenant-context` (both approved
-2026-12-20; neither archived — archive after user review / CI
-verification). T2: register, login, refresh with rotation + reuse
+context + isolation plumbing) implemented and archived** (OpenSpec
+changes `t2-auth-organizations` and `t3-tenant-context`, approved
+2026-12-20, archived after CI verification — GitHub Actions run
+50643723645 on commit 11f8e86, both jobs success). T2: register, login, refresh with rotation + reuse
 detection, logout, create-organization, `GET /me`. T3: tenant identity
 only from validated claims or explicit job scope, EF global query
 filter over all 14 protected entities (Membership dual predicate),
@@ -106,7 +106,7 @@ Package versions are pinned centrally in `Directory.Packages.props`;
 `Directory.Build.props` enables nullable reference types and
 warnings-as-errors for every project.
 
-## Verification status (T3, honest)
+## Verification status (T3 + CI, honest)
 
 Verified on the development VM (.NET SDK 10.0.405, no Docker available):
 
@@ -141,14 +141,22 @@ Verified on the development VM (.NET SDK 10.0.405, no Docker available):
   `ServiceName` + `CorrelationId`.
 - MCP host `/health/live` 200; Worker starts and logs.
 
-NOT verified yet (no Docker on the dev VM):
+Verified in GitHub Actions (GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20), both jobs success):
 
-- `docker compose up` end-to-end, SQL Server/Redis health success path.
-- Migration actually applying to SQL Server, RLS enforcement at runtime,
-  the Testcontainers suites (RLS, T2 auth-bootstrap, T3 IgnoreQueryFilters
-  backstop, pool-size-1 leak test, interceptor readback), written and
-  skipping locally without Docker, running in CI.
-- GitHub Actions CI run (workflow is written; repo is local-only so far).
+- `docker compose up` end-to-end (compose-smoke job): Dockerfiles
+  built, stack up, Api readiness reporting SQL Server + Redis
+  healthy, Mcp health OK.
+- Migration applying to real SQL Server and RLS enforcement at
+  runtime, via the Testcontainers integration step (RLS, T2
+  auth-bootstrap, T3 IgnoreQueryFilters backstop, pool-size-1 leak
+  test, interceptor readback). These suites skip locally (no Docker
+  on the dev VM) and run in CI. Exact CI test counts are not
+  readable without auth (run logs), so none are claimed; CI now
+  appends each test step's summary to the run's step summary for
+  future runs.
+
+NOT verified yet:
+
 - ELK profile (full wiring is T15).
 
 No secrets are committed: local credentials come from `deploy/.env`

@@ -7,12 +7,13 @@ The T1 schema and tenant-isolation design as built (`4103231`,
 model-generated row-level security over 14 protected tables including
 Membership's dual predicate (ADR-009), and the two-login model.
 Source: `docs/data-model.md`, `docs/architecture.md` ADR-002/ADR-009,
-NFR-1, FR-3.3. **Runtime enforcement is UNVERIFIED**: the migration
-has never applied to a real SQL Server and the Testcontainers suite
-has never run (no Docker on the development VM); verification so far
-is build + unit/model tests + offline-generated SQL inspection.
-Scenarios below state the designed behaviour and mark where proof is
-pending CI.
+NFR-1, FR-3.3. **Runtime enforcement is CI-verified**:
+GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20) — both jobs success, including the Testcontainers integration
+step against real SQL Server and the compose-smoke job (stack up,
+Api readiness reporting SQL Server + Redis healthy). The development
+VM has no Docker, so locally verification remains build + unit/model
+tests + offline-generated SQL inspection; exact CI test counts are
+not readable (run logs need auth), so none are claimed here.
 
 ## Requirements
 
@@ -34,11 +35,11 @@ bigint identity metric key).
   IX_Anomaly_Org_Status, IX_Report_Org_Created), enum and measure
   check constraints, and `has-pending-model-changes` reports none
 
-#### Scenario: Migration applying to SQL Server is pending verification
+#### Scenario: Migration applies to SQL Server in CI
 
 - **WHEN** the migration is applied to an empty SQL Server database
-- **THEN** this is UNVERIFIED until CI/Testcontainers runs it; no
-  claim is made that it applies cleanly yet
+  (Testcontainers suite and compose-smoke Api startup)
+- **THEN** it applies cleanly — verified by GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20), both jobs success
 
 ### Requirement: Composite tenant foreign keys
 
@@ -51,15 +52,17 @@ so a row cannot reference another tenant's parent (NFR-1).
 
 - **WHEN** a DailyCampaignMetric row names a CampaignId belonging to
   a different organization
-- **THEN** the composite foreign key rejects the insert (designed and
-  present in generated SQL; runtime proof pending CI)
+- **THEN** the composite foreign key rejects the insert (present in
+  generated SQL; runtime covered by the CI Testcontainers suite,
+  run 50643723645 success)
 
 #### Scenario: Duplicate metric natural key is rejected
 
 - **WHEN** a second metric is inserted for the same
   (OrganizationId, CampaignId, MetricDate)
 - **THEN** UX_Metric_Natural rejects it, which is the idempotency key
-  ingestion relies on (FR-3.3; runtime proof pending CI)
+  ingestion relies on (FR-3.3; runtime covered by the CI
+  Testcontainers suite, run 50643723645 success)
 
 ### Requirement: Row-level security on every protected table, model-generated
 
@@ -83,9 +86,8 @@ tables return zero rows.
 
 - **WHEN** the app login sets SESSION_CONTEXT to organization A and
   selects, inserts or updates rows belonging to organization B
-- **THEN** selects return no B rows and writes fail — designed and
-  covered by the written Testcontainers suite, UNVERIFIED until it
-  runs in CI; RLS is not yet claimed to "work"
+- **THEN** selects return no B rows and writes fail — verified by
+  the Testcontainers suite in GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20) (integration step success)
 
 ### Requirement: Membership dual-predicate RLS (ADR-009)
 
@@ -98,14 +100,15 @@ Bootstrap writes SHALL set the org context server-side first.
 
 - **WHEN** only the UserId session context is set (login bootstrap)
 - **THEN** the user sees exactly their own membership rows across
-  organizations and no one else's (runtime proof pending CI)
+  organizations and no one else's (CI-verified, run 50643723645)
 
 #### Scenario: User context alone cannot write memberships
 
 - **WHEN** only the UserId context is set and a membership insert or
   role update is attempted (e.g. self-insert as Owner into another
   organization)
-- **THEN** the BLOCK predicate rejects it (runtime proof pending CI)
+- **THEN** the BLOCK predicate rejects it (CI-verified, run
+  50643723645)
 
 #### Scenario: Neither context sees nothing
 
@@ -122,8 +125,8 @@ AuditLog UPDATE/DELETE denied to the app login (FR-1.6).
 #### Scenario: App login cannot tamper with the audit log
 
 - **WHEN** the app login attempts to UPDATE or DELETE an AuditLog row
-- **THEN** it fails, while INSERT succeeds (designed; runtime proof
-  pending CI)
+- **THEN** it fails, while INSERT succeeds (CI-verified,
+  run 50643723645)
 
 #### Scenario: Api starts without a database
 

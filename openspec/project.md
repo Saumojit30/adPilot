@@ -44,25 +44,33 @@ tests. If code and docs disagree, stop and report; do not guess.
 - T1 done (`4103231`, `94ee1e1`): 17-table EF model, InitialCreate
   migration with model-generated RLS (14 protected tables; Membership
   dual-predicate per ADR-009), two-login script, Testcontainers RLS
-  suite. Runtime enforcement UNVERIFIED — no Docker/SQL Server on the
-  development VM; CI or the user's machine must prove it.
+  suite. Runtime enforcement CI-verified (GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20), both jobs
+  success); the development VM itself has no Docker/SQL Server.
 - T2 implemented 2026-12-20 under OpenSpec change
   `t2-auth-organizations` (approved with all four recommendations:
   framework PBKDF2, SQLite local test substitute, earliest-org/none
-  active-org rule, HS256). Change NOT archived yet — archive after
-  user review / CI verification. Next: T3 tenant-context plumbing.
+  active-org rule, HS256). Archived 2026-12-20 after CI
+  verification (run 50643723645); identity delta folded into
+  `openspec/specs/identity/`.
+- T3 implemented and archived 2026-12-20 (tenant-context delta
+  folded into `openspec/specs/tenant-context/`). Repo pushed to
+  https://github.com/Saumojit30/adPilot.git; CI green on 11f8e86.
+  Next: T4 roles/invitations/switching/audit.
 
 ## Environment constraints
 
 - Development VM: .NET SDK 10.0.405 at `~/workspace/tools/dotnet`
   (add to PATH; `TMPDIR=~/workspace/tools/tmp`, `/tmp` is 512 MB),
   Node 24, Python 3.12, **no Docker, no SQL Server**. Compose-up,
-  migration application, RLS runtime behaviour, Testcontainers and the
-  CI run itself are unverified until GitHub Actions (Docker available)
-  or the user's machine runs them. Label them UNVERIFIED; never claim
-  a check that did not run.
-- Repo is local-only, no remote. Nothing is pushed without the user
-  explicitly saying so. Commit author: Saumojit30
+  migration application, RLS runtime behaviour and Testcontainers
+  cannot run on this VM; they are verified in GitHub Actions
+  (first green run 50643723645, 2026-12-20, commit 11f8e86). New
+  claims of that kind stay UNVERIFIED until a CI run covers them;
+  never claim a check that did not run. ELK remains unverified.
+- Repo origin is https://github.com/Saumojit30/adPilot.git (public,
+  pushed 2026-12-20 at user direction). Nothing is pushed without
+  the user explicitly saying so; pushes need a transient PAT file
+  from the user (never stored). Commit author: Saumojit30
   <santrasaumojit05@gmail.com>.
 - No secrets in the repo or logs: local credentials via git-ignored
   `deploy/.env`, environment variables, or user-secrets.

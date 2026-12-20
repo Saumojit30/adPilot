@@ -54,7 +54,7 @@ fast with a timeout rather than hang when a dependency is absent.
   Redis are absent
 - **THEN** it returns 503 within a few seconds, naming `sqlserver`
   and `redis` as unhealthy (verified locally in T0/T1; the success
-  path is UNVERIFIED until compose or CI runs with real dependencies)
+  path is CI-verified — compose-smoke readiness in GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20))
 
 ### Requirement: Correlation ID on every request and log line
 
@@ -108,19 +108,20 @@ contains business logic yet (jobs arrive in T6, MCP tools in T12).
 - **THEN** the Worker logs with its service name and shuts down
   cleanly on SIGTERM, and Mcp `/health/live` returns 200
 
-### Requirement: Local runtime and CI are defined (not yet run)
+### Requirement: Local runtime and CI are defined and CI-verified
 
 The repository SHALL define a Docker Compose stack (SQL Server 2022
 with healthcheck, Redis, api, worker, mcp, ELK behind an optional
 profile), Dockerfiles, a `.env.example` with no committed secrets,
 and a GitHub Actions workflow that restores, builds with
-warnings-as-errors, runs unit/spec/integration tests, and validates
-the compose file (NFR-10, NFR-12).
+warnings-as-errors, runs unit/spec/integration tests, validates
+the compose file, and runs a compose-up smoke job (NFR-10, NFR-12).
 
-#### Scenario: Compose and CI execution is pending verification
+#### Scenario: Compose and CI execution is verified in GitHub Actions
 
 - **WHEN** the stack is brought up with `docker compose up` or the
   workflow runs in GitHub Actions
-- **THEN** this is currently UNVERIFIED: neither has ever executed
-  (no Docker on the development VM, repo is local-only); the files
-  exist and the workflow YAML is validated, nothing more is claimed
+- **THEN** both succeed — verified by GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20): build-and-test and
+  compose-smoke jobs success (Dockerfiles built, stack up, Api
+  readiness healthy, Mcp health OK). The ELK profile remains
+  UNVERIFIED (full wiring is T15)

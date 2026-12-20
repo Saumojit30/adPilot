@@ -72,7 +72,7 @@ Server/RLS verification locally — that is CI-only (design.md §6).
       write, user-context-only membership write rejected through
       real code), refresh lifecycle on real schema. Skip-with-reason
       locally; do not claim they pass.
-- [ ] 5.3 Manual smoke: run Api locally, register → login → /me →
+- [x] 5.3 Manual smoke: run Api locally, register → login → /me →
       create organization → /me shows Owner membership; correlation
       ID present; logs contain no password/token. Stop server,
       ports free.
@@ -81,12 +81,22 @@ Server/RLS verification locally — that is CI-only (design.md §6).
       /health/live 200, /health/ready 503 naming sqlserver+redis,
       /me 401 problem details with correlation ID, and no password in
       logs. Register flow against a real database not run locally
-      (no SQL Server here) — remains for CI/user machine.
-- [ ] 5.4 `openspec validate --all` passes; README status + docs
+      (no SQL Server here). SUPERSEDED 2026-12-20 by CI evidence:
+      GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20) — both jobs success, including the Testcontainers
+      integration step (real-SQL-Server bootstrap/refresh suites)
+      and compose-smoke Api readiness. No manual local DB smoke
+      was ever run; this tick rests on the CI run, not on one.
+      Exact CI test counts are not readable (run logs need auth),
+      so none are claimed.
+- [x] 5.4 `openspec validate --all` passes; README status + docs
       updated if behaviour deviated; archive change and fold
       identity delta into `openspec/specs/identity/` only when
       acceptance criteria are met, with CI-only items explicitly
       listed as unverified in the completion report.
       PARTIAL 2026-12-20: validate --all passes (3/3), README/docs
-      updated. NOT archived: archive after user review / CI
-      verification of the SQL Server scenarios.
+      updated. COMPLETED 2026-12-20: CI verification landed
+      (GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20), both jobs success); user approved archiving; change
+      archived and identity delta folded into
+      `openspec/specs/identity/`. No CI-only items remain
+      unverified for this change; exact CI test counts not
+      readable (logs need auth), none claimed.

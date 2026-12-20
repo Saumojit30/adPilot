@@ -26,15 +26,33 @@ jobs:
         run: dotnet build adpilot.sln --no-restore -warnaserror
 
       - name: Unit tests
-        run: dotnet test tests/AdPilot.UnitTests --no-build
+        run: |
+          set +e
+          dotnet test tests/AdPilot.UnitTests --no-build 2>&1 | tee unit-tests.log
+          rc=${PIPESTATUS[0]}
+          { echo '### Unit tests'; echo '```'; tail -n 30 unit-tests.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
       - name: BDD specs (Reqnroll)
-        run: dotnet test tests/AdPilot.Specs --no-build
+        run: |
+          set +e
+          dotnet test tests/AdPilot.Specs --no-build 2>&1 | tee specs.log
+          rc=${PIPESTATUS[0]}
+          { echo '### BDD specs (Reqnroll)'; echo '```'; tail -n 30 specs.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
+      # Test steps tee output and append the tail (incl. pass/fail/skip
+      # counts) to $GITHUB_STEP_SUMMARY so counts are visible without
+      # log access; exit code is preserved via PIPESTATUS.
       # GitHub-hosted runners provide Docker, so Testcontainers works here.
       # From T1 this runs real SQL Server/Redis integration tests (NFR-1, NFR-10).
       - name: Integration tests (Testcontainers)
-        run: dotnet test tests/AdPilot.IntegrationTests --no-build
+        run: |
+          set +e
+          dotnet test tests/AdPilot.IntegrationTests --no-build 2>&1 | tee integration-tests.log
+          rc=${PIPESTATUS[0]}
+          { echo '### Integration tests (Testcontainers)'; echo '```'; tail -n 30 integration-tests.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
       - name: Validate docker compose file
         env:

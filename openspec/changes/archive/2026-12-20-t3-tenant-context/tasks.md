@@ -87,7 +87,9 @@ client input, presenting SQLite results as RLS proof.
       parameter, injects it from context, runs over the EF
       connection so the interceptor applies. Unit tests for every
       rejection rule. No production caller in T3.
-- [ ] 5.2 N/A — decision 2 resolved as build-now (5.1). If deferred to T7 instead: interim no-raw-SQL scan with
+- [x] 5.2 N/A — decision 2 resolved as build-now (5.1), so this
+      deferred-branch task does not apply; ticked as N/A at archive
+      time (2026-12-20), not as work performed. If deferred to T7 instead: interim no-raw-SQL scan with
       empty helper allow-list, and proposal/design updated to
       record the pack-acceptance deviation explicitly.
 
@@ -133,11 +135,17 @@ client input, presenting SQLite results as RLS proof.
 - [x] 8.3 "What could still bypass the filter" note finalised
       (design §9) into README/docs; README status updated;
       `openspec validate --all` passes.
-- [ ] 8.4 Archive change and fold tenant-context delta into
+- [x] 8.4 Archive change and fold tenant-context delta into
       `openspec/specs/tenant-context/` only when acceptance
       criteria are met, with CI-only items explicitly listed as
       unverified in the completion report. Do not archive T2 as
-      part of this change. (Left open deliberately: CI-only
-      acceptance items are unverified; archive after CI/user review.
-      Section 7 tasks are ticked as *written*; they skip locally
-      with DockerUnavailable reason and run in CI.)
+      part of this change. (Left open deliberately until CI/user
+      review; section 7 tasks were ticked as *written*, skipping
+      locally with DockerUnavailable reason. COMPLETED 2026-12-20:
+      GitHub Actions run 50643723645 on commit 11f8e86 (2026-12-20) — both jobs success, including the Testcontainers
+      integration step (IgnoreQueryFilters backstop, pool-size-1
+      leak, interceptor readback) and compose-smoke readiness;
+      user approved archiving T2 and T3; this change archived and
+      tenant-context delta folded into
+      `openspec/specs/tenant-context/`. Exact CI test counts not
+      readable (logs need auth), none claimed.)

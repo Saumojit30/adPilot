@@ -16,13 +16,18 @@ change per task): baseline specs of current behaviour live in
 [`openspec/project.md`](openspec/project.md). `openspec validate --all`
 must pass before committing.
 
-**Status: Task T2 (authentication + organizations) implemented** under
-OpenSpec change `t2-auth-organizations` (approved 2026-12-20; not yet
-archived — archive after user review / CI verification). Register, login,
-refresh with rotation + reuse detection, logout, create-organization and
-`GET /me` are live in the Api (JWT HS256, framework PBKDF2 hasher, login
-rate limiting, ADR-009 bootstrap paths). Tenant-context plumbing is T3,
-invitations/switching/audit are T4, frontend and the Python AI service
+**Status: Tasks T2 (authentication + organizations) and T3 (tenant
+context + isolation plumbing) implemented** under OpenSpec changes
+`t2-auth-organizations` and `t3-tenant-context` (both approved
+2026-12-20; neither archived — archive after user review / CI
+verification). T2: register, login, refresh with rotation + reuse
+detection, logout, create-organization, `GET /me`. T3: tenant identity
+only from validated claims or explicit job scope, EF global query
+filter over all 14 protected entities (Membership dual predicate),
+SaveChanges stamp/reject rules, session-context connection interceptor,
+`TenantScopedSql` raw-SQL door, permission scaffolding
+(`adaccounts.read`), and the sample `GET /api/v1/ad-accounts` endpoint.
+Invitations/switching/audit are T4; frontend and the Python AI service
 arrive in later tasks (see `docs/task-backlog.md`).
 
 ## Prerequisites
@@ -101,20 +106,23 @@ Package versions are pinned centrally in `Directory.Packages.props`;
 `Directory.Build.props` enables nullable reference types and
 warnings-as-errors for every project.
 
-## Verification status (T2, honest)
+## Verification status (T3, honest)
 
 Verified on the development VM (.NET SDK 10.0.405, no Docker available):
 
 - `dotnet build adpilot.sln` — succeeds, 0 warnings / 0 errors.
-- Tests (2026-12-20): UnitTests 48/48 (schema/RLS model tests, T2
-  identity unit + API tests, architecture test), Specs (Reqnroll) 5/5,
-  IntegrationTests 1 passed + 21 skipped (RLS + auth-bootstrap suites
-  skip with reason where Docker is absent). Test projects use xunit v3
-  on Microsoft.Testing.Platform (in-process runner).
-- T2 identity API tests run against EF Core SQLite in-memory as a
-  substitute database: they prove endpoint/token/lifecycle logic only
-  and prove NOTHING about SQL Server RLS, SESSION_CONTEXT, or the
-  ADR-009 bootstrap predicates. Those run in CI (Testcontainers).
+- Tests (2026-12-20): UnitTests 101/101 (schema/RLS model tests, T2
+  identity, T3 tenant context/filter/SaveChanges/TenantScopedSql/
+  ad-accounts API + architecture source scans with synthetic-violation
+  proofs), Specs (Reqnroll) 8/8, IntegrationTests 1 passed + 26 skipped
+  (RLS, auth-bootstrap and T3 tenant-context suites skip with reason
+  where Docker is absent). `openspec validate --all` 4/4. Test
+  projects use xunit v3 on Microsoft.Testing.Platform.
+- Identity/tenant API tests run against EF Core SQLite in-memory as a
+  substitute database: they prove endpoint/token/filter logic only
+  and prove NOTHING about SQL Server RLS, SESSION_CONTEXT, pooled-
+  connection behaviour, or the ADR-009 bootstrap predicates. Those
+  run in CI (Testcontainers).
 - Offline migration proof: `dotnet ef migrations script --idempotent`
   output committed at `deploy/sql/initial-create.sql` — 17 tables,
   composite tenant FKs, named indexes, enum/measure check constraints,
@@ -137,10 +145,33 @@ NOT verified yet (no Docker on the dev VM):
 
 - `docker compose up` end-to-end, SQL Server/Redis health success path.
 - Migration actually applying to SQL Server, RLS enforcement at runtime,
-  the Testcontainers RLS suite, and the T2 auth-bootstrap paths under
-  real RLS (written; skip locally without Docker, run in CI).
+  the Testcontainers suites (RLS, T2 auth-bootstrap, T3 IgnoreQueryFilters
+  backstop, pool-size-1 leak test, interceptor readback), written and
+  skipping locally without Docker, running in CI.
 - GitHub Actions CI run (workflow is written; repo is local-only so far).
 - ELK profile (full wiring is T15).
 
 No secrets are committed: local credentials come from `deploy/.env`
 (git-ignored) or environment variables.
+
+## What could still bypass the tenant filter (T3)
+
+- Raw SQL satisfying the `@OrganizationId` token check without a real
+  predicate (token in a comment/string): RLS backstops it on SQL
+  Server; on SQLite nothing catches it — SQLite results are never
+  isolation proof.
+- `IgnoreQueryFilters` added later without allow-list review:
+  architecture-scan gated (zero production sites today), RLS-backstopped,
+  still a code-review item.
+- Non-tenant tables (Organization/AppUser/RefreshToken) have no filter
+  and no RLS: org rows must only ever be loaded via the context org id
+  or membership joins, never a client-supplied id.
+- Ambient scope misuse: beginning a scope after the connection opened,
+  parallel multi-tenant fan-out, or forgetting disposal in a long-lived
+  flow. Tests pin the supported patterns; misuse remains possible in
+  future job code.
+- Session context is app-asserted: filter + RLS protect against
+  forgotten predicates and cross-tenant ids, not against a compromised
+  application or a leaked migrator login.
+- Cached data (Redis, T7) and MCP tool arguments (T12) are future
+  tenant surfaces; both inherit "tenant only from context/token".

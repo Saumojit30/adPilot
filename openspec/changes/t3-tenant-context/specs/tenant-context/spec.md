@@ -42,7 +42,7 @@ hand-maintained list, to all 14 protected entities. Org-only
 entities SHALL filter on the context organization (zero rows when
 no organization context exists); Membership SHALL mirror its
 dual-predicate RLS (organization context OR user context),
-subject to open decision 1 in the proposal.
+(decision 1 resolved 2026-12-20: dual predicate).
 
 #### Scenario: Filtered set equals the RLS protected set
 
@@ -85,7 +85,7 @@ organization context exists, or when an update attempts to move
 a row to another organization. Membership writes SHALL require
 an organization context; a user-only scope SHALL NOT write
 memberships, mirroring the org-only BLOCK predicate (ADR-009).
-Exact strictness follows open decision 4 in the proposal.
+Strictness per decision 4 (resolved 2026-12-20: stamp-if-empty, reject mismatch/no-context/move).
 
 #### Scenario: Cross-tenant write is rejected in the app layer
 
@@ -136,9 +136,7 @@ through `TenantScopedSql` (which requires a tenant context and
 an `@OrganizationId` predicate and injects the parameter from
 context) or a named allow-list (T2 bootstrap helper, health
 checks, migration SQL). An architecture test SHALL fail on
-Dapper/raw-SQL use outside the helper and allow-list. Timing
-follows open decision 2 in the proposal; if deferred, no raw
-SQL is permitted at all until T7.
+Dapper/raw-SQL use outside the helper and allow-list. Decision 2 resolved 2026-12-20: helper built in T3.
 
 #### Scenario: Dapper outside the helper fails the build
 
@@ -160,10 +158,10 @@ SQL is permitted at all until T7.
 SHALL return only the caller-tenant's accounts, never including
 the encrypted credential, and SHALL declare the `adaccounts.read`
 permission (Viewer and above) rather than checking roles inline,
-subject to open decision 3. Another tenant's id SHALL return
+(decision 3 resolved 2026-12-20: minimal scaffolding in T3). Another tenant's id SHALL return
 the same 404 as a nonexistent id. A valid token with no active
-organization SHALL be rejected per open decision 5
-(recommended: 403 `tenant.forbidden`).
+organization SHALL be rejected with 403 `tenant.forbidden`
+(decision 5 resolved 2026-12-20).
 
 #### Scenario: List returns only the caller's tenant accounts
 
@@ -183,6 +181,5 @@ organization SHALL be rejected per open decision 5
 
 - **WHEN** an authenticated zero-membership user (token without
   `org_id`) calls `GET /api/v1/ad-accounts`
-- **THEN** the response is the decision-5 status/code
-  (recommended 403 `tenant.forbidden`) and no data is returned,
+- **THEN** the response is 403 `tenant.forbidden` and no data is returned,
   while `GET /me` and `POST /organizations` remain usable

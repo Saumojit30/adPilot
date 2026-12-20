@@ -1,7 +1,10 @@
 # T3 — Tenant context and isolation plumbing
 
-Status: DRAFT proposal, awaiting user approval and the open
-decisions below. No code written. Backlog task T3 in
+Status: APPROVED by user 2026-12-20, including all five
+recommendations below (dual Membership EF filter; TenantScopedSql
+in T3; minimal permission scaffolding in T3; stamp-if-empty /
+reject-mismatch SaveChanges; 403 tenant.forbidden for no-org
+tokens). Implementation under this change; not archived. Backlog task T3 in
 `docs/task-backlog.md`; depends on T1 (schema/RLS built, runtime
 unverified pending CI) and T2 (auth implemented, change
 `t2-auth-organizations` active/unarchived, tasks 16/18). One change
@@ -36,9 +39,9 @@ Per the pack's T3 prompt (`docs/task-backlog.md`), architecture §3
   header — enforced by architecture tests, not convention.
 - EF Core global query filter applied by convention to every
   `ITenantOwned` entity (model-derived, like the RLS table list),
-  with Membership's bridge semantics decided below.
+  with Membership dual-predicate bridge semantics.
   `SaveChanges` stamps `OrganizationId` from the context and
-  throws on a mismatch (exact strictness is an open decision).
+  throws on a mismatch (decision 4: stamp-if-empty, reject mismatch).
 - A connection interceptor that runs `sp_set_session_context`
   (OrganizationId **and** UserId, read-only) on every opened SQL
   Server connection, so RLS (T1) becomes a live second barrier on
@@ -46,7 +49,7 @@ Per the pack's T3 prompt (`docs/task-backlog.md`), architecture §3
 - A `TenantScopedSql` helper for Dapper/raw SQL that always adds
   the tenant predicate and parameter (ADR-004), with an
   architecture test failing on Dapper/raw-SQL use outside the
-  helper and a small allow-list. (Timing is an open decision.)
+  helper and a small allow-list. (Decision 2: built in T3.)
 - A sample tenant endpoint, `GET /api/v1/ad-accounts` (+ detail by
   id), proving the plumbing end to end: only the caller's tenant
   rows, and 404 — never 403 — for another tenant's id
@@ -167,7 +170,7 @@ allow-list; reading tenant identity from client input; presenting
 SQLite results as RLS/session-context proof; lowering any
 acceptance bar above to make a run pass.
 
-## Open decisions for the user (recommendations, none silently decided)
+## Decisions (resolved 2026-12-20: user approved every recommendation)
 
 1. **Membership EF filter semantics.** (a) Mirror RLS dual
    predicate: `OrganizationId = ctx org OR UserId = ctx user`

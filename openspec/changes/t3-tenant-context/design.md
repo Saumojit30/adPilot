@@ -91,7 +91,7 @@ test pins this (same context type, two ambient states, different
 generated SQL parameters / SQLite results) because capturing a
 constant here is the classic silent-failure mode.
 
-## 3. EF Core global query filter — decision 1
+## 3. EF Core global query filter — decision 1 (RESOLVED: (a) dual predicate)
 
 Applied by convention in `OnModelCreating`: iterate model entity
 types, and for each CLR type implementing `ITenantOwned` attach a
@@ -143,7 +143,7 @@ requires a named wrapper, a spec/ADR update, and RLS as the
 remaining barrier — the CI backstop test (acceptance 3) uses it
 in test code only to prove that barrier exists.
 
-## 4. SaveChanges stamping and write rejection — decision 4
+## 4. SaveChanges stamping and write rejection — decision 4 (RESOLVED: (a) stamp-if-empty + reject-mismatch)
 
 Implemented as a `SaveChangesInterceptor` (or DbContext override —
 implementation detail; behaviour is what's specified) inspecting
@@ -228,7 +228,7 @@ DbContext options:
   accidentally via ambient state — the interceptor only fires on
   the app DbContext's connections.
 
-## 6. TenantScopedSql (Dapper/raw SQL) — decision 2
+## 6. TenantScopedSql (Dapper/raw SQL) — decision 2 (RESOLVED: (a) build now)
 
 Pack T3 and ADR-004 put the helper in T3; decision 2 asks whether
 to follow the pack or defer to T7 analytics, the first real
@@ -262,7 +262,7 @@ caller.
   helper, health checks, migration RLS SQL generation. New sites
   fail the build until reviewed onto the list.
 
-## 7. Permission policies and the sample endpoint — decisions 3 and 5
+## 7. Permission policies and the sample endpoint — decisions 3 and 5 (RESOLVED: (a) minimal scaffolding; 403 tenant.forbidden)
 
 FR-1.5 ("every API endpoint enforces role permissions
 server-side") is cited by pack T3, but the pack's T3 scope list

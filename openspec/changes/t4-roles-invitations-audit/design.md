@@ -8,9 +8,11 @@ scenarios are the acceptance core. Builds on T2 identity
 ADR-009 bootstrap helper) and T3 tenant-context (claims-only
 tenant, EF filter, session-context interceptor, permission
 scaffolding, identical-404 rule). Decisions referenced as D1–D6
-are the proposal's open decisions; design assumes the
-recommendations but marks every place a different choice changes
-the shape.
+are the proposal's decisions, all six approved as recommended by
+the user on 2026-12-20: D1 return-link delivery seam, D2 Admin
+ceiling at Admin, D3 15-minute staleness + refresh re-validation,
+D4 same-transaction fail-closed audit, D5 nullable
+RefreshToken.OrganizationId, D6 register-then-accept.
 
 ## 1. Roles
 
@@ -308,8 +310,11 @@ two methods, no generalisation into a context-free data door:
   real Invitation row under RLS for validation. (ii) SECURITY
   DEFINER-style stored procedure owned by migrator returning
   org id for a hash. **Design picks (i)**: no privileged
-  procedure, index contains no email/role, hash-only, deleted/
-  invalidated on accept/revoke/resend in the same transaction.
+  procedure, index contains no email/role, hash-only, deleted on
+  revoke and replaced on resend in the same transaction; retained
+  after accept until expiry so token reuse resolves to 409
+  already_accepted (spec scenario) rather than indistinguishable
+  404 (implementation clarification, 2026-12-20).
   This is a schema addition beyond docs — flagged as deviation
   with reason (ADR-009 makes the naive lookup impossible under
   RLS; docs don't address it). If the user prefers (ii), shape

@@ -1,7 +1,9 @@
 # T4 — Roles, invitations, switch organization, audit
 
-Status: DRAFTED 2026-12-20, planning only, awaiting user approval
-and decisions on the six open questions below. Backlog task T4 in
+Status: APPROVED 2026-12-20 — user approved all six recommended
+decisions (see "Open decisions" below, each marked RESOLVED);
+implementation in progress under this change. Archive only after
+CI verification + user review. Backlog task T4 in
 `docs/task-backlog.md` (depends on T3; FR-1.3 to FR-1.6; done when
 US-1 scenarios pass). T0–T3 are done and archived; runtime RLS is
 CI-verified (GitHub Actions run 50643723645 on `11f8e86`). One
@@ -137,39 +139,39 @@ FR-1.4, so no identity delta is needed.
   single-use and expiry checks are acceptance criteria, not
   tuning knobs.
 
-## Open decisions (recommendations marked; none silently decided)
+## Decisions (all six recommendations approved by user 2026-12-20)
 
-1. **Invitation delivery seam.** (a) `IInvitationDelivery`
+1. **RESOLVED (recommended option): Invitation delivery seam.** (a) `IInvitationDelivery`
    interface; v1 implementation returns the accept link in the
    create response to the inviting Admin (data-model: delivery
    stubbed in v1) and never logs the token; *(recommended)*;
    (b) fake mailer writing to a local outbox table/file;
    (c) real SMTP from configuration now.
-2. **Invite/grant role ceiling.** (a) Admin may invite/grant up
+2. **RESOLVED (recommended option): Invite/grant role ceiling.** (a) Admin may invite/grant up
    to Admin; only Owner may invite or promote to Owner
    *(recommended)*; (b) Admin may invite Owner (PRD FR-1.3 does
    not distinguish; api-contract gates invite at Admin+ and
    role-change at Owner, which (a) matches in spirit).
-3. **Token staleness on role change/removal.** (a) 15-minute
+3. **RESOLVED (recommended option): Token staleness on role change/removal.** (a) 15-minute
    access-token life is the staleness bound; refresh re-reads
    membership+role and fails for removed members; removal also
    revokes the member's refresh chains *(recommended)*;
    (b) per-request membership check (DB hit every request);
    (c) revocation denylist checked per request (needs Redis, T7).
-4. **Audit-write failure behaviour.** (a) Audit row in the same
+4. **RESOLVED (recommended option): Audit-write failure behaviour.** (a) Audit row in the same
    transaction as the security mutation — if the audit write
    fails, the operation fails and rolls back *(recommended for
    invite/accept/role-change/remove/switch)*; login-success
    audit is same-transaction where an active org exists;
    (b) best-effort audit, operation proceeds, failure logged.
-5. **Refresh active-org persistence.** (a) Add nullable
+5. **RESOLVED (recommended option): Refresh active-org persistence.** (a) Add nullable
    `RefreshToken.OrganizationId`, set at login/switch/accept,
    carried through rotation; refresh re-validates membership
    and mints claims for that org *(recommended)*; (b) claims
    only — refresh keeps re-deriving earliest org (switch would
    silently revert on refresh: unacceptable); (c) separate
    user-preference row.
-6. **Accept for a brand-new user.** (a) Register first, then
+6. **RESOLVED (recommended option): Accept for a brand-new user.** (a) Register first, then
    authenticated accept; account email must match invitation
    email *(recommended — matches api-contract "Authenticated")*;
    (b) combined register+accept endpoint (new public surface,

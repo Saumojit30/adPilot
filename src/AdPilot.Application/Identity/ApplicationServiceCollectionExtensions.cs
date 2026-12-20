@@ -22,6 +22,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GetMe>();
         services.AddScoped<ListAdAccounts>();
         services.AddScoped<GetAdAccount>();
+        // T5 connect/disconnect (FR-2.1).
+        services.AddScoped<ConnectAdAccount>();
+        services.AddScoped<DisconnectAdAccount>();
         // T4 membership access (FR-1.3–FR-1.6).
         services.AddScoped<CreateInvitation>();
         services.AddScoped<ListInvitations>();

@@ -1,4 +1,5 @@
 using AdPilot.Application.Tenancy;
+using AdPilot.Infrastructure.Connectors;
 using AdPilot.Infrastructure.Persistence;
 using AdPilot.Worker;
 using Serilog;
@@ -22,6 +23,17 @@ try
     builder.Services.AddSerilog();
     builder.Services.AddAdPilotTenancy();
     builder.Services.AddAdPilotPersistence(builder.Configuration);
+    // T5 connectors + credential protector for the T6 sync worker;
+    // same fail-fast key rule as the Api.
+    var credentialOptions = builder.Services.AddAdPilotConnectors(
+        builder.Configuration, builder.Environment.IsDevelopment());
+    if (credentialOptions.IsEphemeral)
+    {
+        Log.Warning(
+            "No credential encryption key configured: ephemeral " +
+            "Development key; stored credentials will not decrypt " +
+            "across restarts or hosts.");
+    }
     builder.Services.AddHostedService<WorkerHeartbeatService>();
     var host = builder.Build();
     await host.RunAsync();

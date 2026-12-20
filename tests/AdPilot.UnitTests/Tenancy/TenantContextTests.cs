@@ -111,6 +111,6 @@ public sealed class TenantContextTests
     public void No_role_or_unknown_permission_is_not_granted()
     {
         Assert.False(Permissions.IsGranted(null, Permissions.AdAccountsRead));
-        Assert.False(Permissions.IsGranted(Role.Owner, "adaccounts.write"));
+        Assert.False(Permissions.IsGranted(Role.Owner, "no.such.permission"));
     }
 }

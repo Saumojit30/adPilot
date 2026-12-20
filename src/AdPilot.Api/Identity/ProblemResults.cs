@@ -90,6 +90,11 @@ public static class ProblemResults
         "invitation.expired" => "Invitation expired",
         "invitation.email_mismatch" => "Invitation email mismatch",
         "membership.last_owner" => "Last owner",
+        "adaccount.credential_rejected" => "Credential rejected",
+        "adaccount.already_connected" => "Ad account already connected",
+        "adaccount.already_disconnected" => "Ad account already disconnected",
+        "adaccount.connector_unavailable" => "Ad platform unavailable",
+        "validation.failed" => "Validation failed",
         "resource.not_found" => "Not found",
         _ => "Request failed",
     };

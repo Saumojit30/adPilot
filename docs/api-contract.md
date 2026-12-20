@@ -54,9 +54,21 @@ Ad accounts and sync (M2, M3)
 | --- | --- | --- | --- |
 | GET /ad-accounts | V | List accounts with connection health | FR-2.4 |
 | POST /ad-accounts | D | Connect an account (channel, external id, credential) | FR-2.1 |
-| DELETE /ad-accounts/{id} | D | Disconnect; data is kept unless purge=true | FR-2.1 |
+| DELETE /ad-accounts/{id} | D | Disconnect (wipes stored credential); data is kept unless purge=true | FR-2.1 |
 | POST /ad-accounts/{id}/sync | D | Queue a sync or backfill for from and to; returns 202 | FR-3.1 |
 | GET /ad-accounts/{id}/sync-runs | D | Recent runs with status and errors | FR-3.5 |
+
+Connect semantics (T5): `POST /ad-accounts` body is
+`{channel, externalAccountId, credential, displayName?}`; the
+credential is validated through connector discovery, stored only as
+AES-256-GCM ciphertext bound to the account row, and never returned.
+Connecting an already-Connected account returns 409
+`adaccount.already_connected`; POSTing a Disconnected account is the
+reconnect/credential-rotation path (201, same account id). A bad
+platform credential returns 400 `adaccount.credential_rejected`;
+disconnecting an already-disconnected account returns 409
+`adaccount.already_disconnected` (purge of a disconnected account is
+allowed). `lastSyncUtc` stays null until the first T6 sync.
 
 Analytics (M4)
 

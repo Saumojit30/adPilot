@@ -23,8 +23,9 @@ public static class AuditActions
     public const string OrganizationSwitchDenied = "organization.switch_denied";
     public const string LoginSucceeded = "auth.login_succeeded";
 
-    // Reserved vocabulary; writers land in T5/T12 (FR-1.6).
+    // adaccount.connected reserved in T4, written from T5 (FR-1.6).
     public const string AdAccountConnected = "adaccount.connected";
+    public const string AdAccountDisconnected = "adaccount.disconnected";
     public const string ReportToolCalled = "report.tool_called";
 }
 

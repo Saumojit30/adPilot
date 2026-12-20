@@ -49,6 +49,8 @@ services:
       Database__ApplyMigrationsOnStartup: "true"
       ConnectionStrings__Redis: "redis:6379"
       Auth__SigningKey: "${ADPILOT_AUTH_SIGNING_KEY:-}"
+      ADPILOT_CREDENTIAL_ENCRYPTION_KEY: "${ADPILOT_CREDENTIAL_ENCRYPTION_KEY:-}"
+      Seed__Enabled: "${ADPILOT_SEED_ENABLED:-false}"
     ports:
       - "5000:8080"
     depends_on:
@@ -65,6 +67,7 @@ services:
       DOTNET_ENVIRONMENT: Development
       ConnectionStrings__SqlServer: "Server=sqlserver,1433;Database=AdPilot;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
       ConnectionStrings__Redis: "redis:6379"
+      ADPILOT_CREDENTIAL_ENCRYPTION_KEY: "${ADPILOT_CREDENTIAL_ENCRYPTION_KEY:-}"
     depends_on:
       sqlserver:
         condition: service_healthy

@@ -16,6 +16,7 @@ namespace AdPilot.Application.Tenancy;
 public static class Permissions
 {
     public const string AdAccountsRead = "adaccounts.read";
+    public const string AdAccountsWrite = "adaccounts.write";
     public const string OrganizationsCurrentRead = "organizations.current.read";
     public const string MembersRead = "members.read";
     public const string InvitationsManage = "invitations.manage";
@@ -27,6 +28,7 @@ public static class Permissions
     public static readonly IReadOnlyList<string> All =
     [
         AdAccountsRead,
+        AdAccountsWrite,
         OrganizationsCurrentRead,
         MembersRead,
         InvitationsManage,
@@ -40,14 +42,15 @@ public static class Permissions
         {
             [Role.Viewer] = [AdAccountsRead, OrganizationsCurrentRead],
             [Role.Analyst] = [AdAccountsRead, OrganizationsCurrentRead],
+            // T5: adaccounts.write Admin+ (FR-2.1/US-2; Analyst 403).
             [Role.Admin] =
             [
-                AdAccountsRead, OrganizationsCurrentRead,
+                AdAccountsRead, AdAccountsWrite, OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead,
             ],
             [Role.Owner] =
             [
-                AdAccountsRead, OrganizationsCurrentRead,
+                AdAccountsRead, AdAccountsWrite, OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead,
                 MembersRoleChange, MembersRemove,
             ],

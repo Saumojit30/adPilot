@@ -4,9 +4,12 @@ using AdPilot.Api.Diagnostics;
 using AdPilot.Api.Identity;
 using AdPilot.Api.Tenancy;
 using AdPilot.Application.Identity;
+using AdPilot.Application.Seed;
 using AdPilot.Application.Tenancy;
 using Microsoft.AspNetCore.Authorization;
+using AdPilot.Infrastructure.Connectors;
 using AdPilot.Infrastructure.HealthChecks;
+using AdPilot.Infrastructure.Seed;
 using AdPilot.Infrastructure.Identity;
 using AdPilot.Infrastructure.MembershipAccess;
 using AdPilot.Infrastructure.Persistence;
@@ -37,6 +40,12 @@ builder.Host.UseSerilog((_, _, config) => config
 builder.Services.AddAdPilotPersistence(builder.Configuration);
 builder.Services.AddAdPilotApplication();
 builder.Services.AddAdPilotMembershipAccess();
+// T5 connectors + credential encryption (fail-fast key outside
+// Development) and the production-guarded demo seeder.
+var credentialOptions = builder.Services.AddAdPilotConnectors(
+    builder.Configuration, builder.Environment.IsDevelopment());
+var seedOptions = builder.Services.AddAdPilotSeed(
+    builder.Configuration, builder.Environment.IsDevelopment());
 var authOptions = builder.Services.AddAdPilotIdentity(
     builder.Configuration, builder.Environment.IsDevelopment());
 
@@ -122,6 +131,39 @@ var app = builder.Build();
 await app.Services.ApplyMigrationsIfEnabledAsync(
     app.Configuration,
     app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AdPilot.Api.Migrations"));
+
+if (credentialOptions.IsEphemeral)
+{
+    app.Logger.LogWarning(
+        "No credential encryption key configured: using an ephemeral " +
+        "Development key. Connected ad-account credentials will NOT " +
+        "survive a restart. Set ADPILOT_CREDENTIAL_ENCRYPTION_KEY " +
+        "(base64 32 bytes) to persist them.");
+}
+
+// Seed invocation (T5 design §6): explicit only — `--seed` seeds and
+// exits; Seed:Enabled=true seeds then serves (Compose demo). Never
+// implicit. The seeder itself refuses non-Development without an
+// explicit override, loudly.
+if (args.Contains("--seed") || seedOptions.Enabled)
+{
+    using var seedScope = app.Services.CreateScope();
+    var seeder = seedScope.ServiceProvider.GetRequiredService<ISeedService>();
+    var report = await seeder.RunAsync(CancellationToken.None);
+    app.Logger.LogInformation(
+        "Seed complete: orgs +{OrgsCreated}/{OrgsExisting} existing, " +
+        "users +{UsersCreated}/{UsersExisting}, memberships " +
+        "+{MembershipsCreated}/{MembershipsExisting}, ad accounts " +
+        "+{AccountsCreated}/{AccountsExisting}.",
+        report.OrganizationsCreated, report.OrganizationsExisting,
+        report.UsersCreated, report.UsersExisting,
+        report.MembershipsCreated, report.MembershipsExisting,
+        report.AdAccountsCreated, report.AdAccountsExisting);
+    if (args.Contains("--seed"))
+    {
+        return;
+    }
+}
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<ProblemDetailsExceptionMiddleware>();

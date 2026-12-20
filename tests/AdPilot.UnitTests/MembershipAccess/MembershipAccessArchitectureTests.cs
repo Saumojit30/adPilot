@@ -41,6 +41,10 @@ public sealed class MembershipAccessArchitectureTests
     [InlineData(Role.Analyst, Permissions.MembersRemove, false)]
     [InlineData(Role.Admin, Permissions.MembersRemove, false)]
     [InlineData(Role.Owner, Permissions.MembersRemove, true)]
+    [InlineData(Role.Viewer, Permissions.AdAccountsWrite, false)]
+    [InlineData(Role.Analyst, Permissions.AdAccountsWrite, false)]
+    [InlineData(Role.Admin, Permissions.AdAccountsWrite, true)]
+    [InlineData(Role.Owner, Permissions.AdAccountsWrite, true)]
     [InlineData(Role.Viewer, Permissions.AuditRead, false)]
     [InlineData(Role.Analyst, Permissions.AuditRead, false)]
     [InlineData(Role.Admin, Permissions.AuditRead, true)]
@@ -53,7 +57,7 @@ public sealed class MembershipAccessArchitectureTests
     {
         Assert.False(Permissions.IsGranted(null, Permissions.AdAccountsRead));
         Assert.False(Permissions.IsGranted(Role.Owner, "no.such.permission"));
-        Assert.Equal(7, Permissions.All.Count);
+        Assert.Equal(8, Permissions.All.Count);
     }
 
     [Fact]

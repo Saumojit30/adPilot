@@ -5,7 +5,8 @@ NFR-6 (idempotent jobs, retries, failure isolation), NFR-7
 (daily freshness). Consumes T5's `IChannelConnector`, typed
 errors, fault seam, deterministic generator and AES-GCM
 credential path; T3 tenant rules; T4 audit/permission rules.
-Six decisions are open (§10); recommendations marked.
+Six decisions were approved as recommended by the user on
+2026-12-20 and are recorded RESOLVED in §10.
 
 ## 1. Pipeline shape (architecture §4, made concrete)
 
@@ -317,7 +318,20 @@ CI-only (Testcontainers, real SQL Server):
   queue without schema change that preserves claim safety,
   it reports the alternative instead of silently diverging.
 
-## 10. Open decisions
+## 10. Decisions — RESOLVED 2026-12-20 (all recommendations approved)
+
+1. FX missing pair: **(a) fail sync visibly before writes.**
+2. Incremental overlap: **(a) 3 days.**
+3. Manual sync permission: **(a) new `adaccounts.sync` Admin+.**
+4. Retry bounds: **(a) initial + 3 retries, 2s/8s/30s,
+   RetryAfter capped 2 min, shared budget.**
+5. Raw retention: **(a) per-page store, 30-day Worker purge,
+   internal replay.**
+6. Scheduled sync: **(a) hourly Worker tick, due when never
+   synced or last success >24h, `Sync:Enabled` default true,
+   Error accounts skipped.**
+
+Original options, for the record:
 
 1. **FX missing pair** — (a) fail sync visibly before writes
    *(recommended)*; (b) store rate 1 + warning (silently
@@ -351,3 +365,25 @@ CI-only (Testcontainers, real SQL Server):
    skipped *(recommended: daily freshness NFR-7 without a
    cron dependency, demo-safe)*; (b) fixed daily cron time
    UTC; (c) manual-only in v1 (FR-3.1 unmet).
+
+## 11. Implementation notes (2026-12-20)
+
+- Additive migration `20261220161818_T6IngestionNormalization`
+  exactly as predicted (Queued check-constraint + filtered unique
+  index); offline script regenerated (788 lines; 14 FILTER + 28
+  BLOCK predicates unchanged).
+- Manual sync body is both-dates-or-neither (400 otherwise);
+  design §5 did not pin the partial-range case.
+- Replay requires the original sync's campaigns to still exist
+  (raw rows reference external ids); missing campaigns fail the
+  replay visibly rather than recreating placeholder campaigns.
+- Worker heartbeat replaced by the sync loop service (task 6.2,
+  deliberate replacement, stated here and in README).
+- EF batch upsert deviation from data-model MERGE stands as
+  designed (§4); duplicate raw rows last-wins counted in the
+  sync_succeeded audit detail.
+- Verification: build 0/0, UnitTests 256/256 (40 new incl. matrix
+  cells), Specs 18/18 (3 US-3 scenarios, SQLite substitute),
+  IntegrationTests 1 passed + 40 skipped locally — the 5 new T6
+  Testcontainers tests are CI-only and UNVERIFIED until the next
+  push. SQLite results prove application logic only, never RLS.

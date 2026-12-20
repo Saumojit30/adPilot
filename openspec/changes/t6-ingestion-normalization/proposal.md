@@ -1,12 +1,14 @@
 # T6 — Normalizer, idempotent ingestion, sync worker
 
-Status: DRAFTED 2026-12-20, planning only, awaiting user approval
-of the six decisions in design.md. Backlog task T6 in
+Status: IMPLEMENTED 2026-12-20 under user approval of all six
+recommended decisions (design.md §10, recorded RESOLVED there).
+Change not archived: archive after CI verification + user review,
+as with T2–T5. Backlog task T6 in
 `docs/task-backlog.md` (depends on T3, T5; FR-3.1 to FR-3.5;
 done when "US-3 scenarios pass; backfill twice gives no
 duplicates"). T0–T3 done/archived/CI-verified; T4+T5 implemented
-and pushed (`96617da`), CI run 50648709822 verifying at draft
-time, both unarchived pending CI + review. T6 is designed on top
+and pushed (`96617da`), CI run 50648709822 SUCCESS (both jobs), both unarchived pending
+user review. T6 is designed on top
 of T5's connector contract and fault seam. Archiving T4/T5 is
 out of scope here. One change per task (user instruction
 2026-12-20).

@@ -13,7 +13,7 @@ test('seeded user logs in and sees the shell', async ({ page }) => {
   await expect(page.getByText('Workspace ready')).toBeVisible()
   await expect(page.getByLabel('Organization')).toBeVisible()
   await page.getByRole('link', { name: 'Dashboard' }).click()
-  await expect(page.getByText('Dashboard arrives in T9')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 })
 
 test('register, create two orgs, switch between them', async ({ page }) => {
@@ -46,4 +46,41 @@ test('register, create two orgs, switch between them', async ({ page }) => {
   expect(orgOneValue).not.toBe('')
   await switcher.selectOption(orgOneValue)
   await expect(page.getByRole('heading', { name: 'E2E Org One' })).toBeVisible()
+})
+
+// T9 (US-4/US-5): seeded login -> dashboard KPIs -> campaigns ->
+// drill-down daily table, against the real compose stack. Seeded
+// metrics materialize via the Worker sync (T6), which may still be
+// running when the stack first answers — poll the dashboard until
+// spend is non-zero rather than assuming sync has finished.
+test('seeded dashboard KPIs and campaign drill-down', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.goto('/login')
+  await page.fill('#email', SEEDED_EMAIL)
+  await page.fill('#password', SEEDED_PASSWORD)
+  await page.click('button[type=submit]')
+  await expect(page.getByText('Workspace ready')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Dashboard' }).click()
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  const spendCard = page.locator('.kpi', { hasText: 'Spend' })
+  await expect
+    .poll(
+      async () => {
+        await page.reload()
+        return (await spendCard.textContent()) ?? ''
+      },
+      { timeout: 120_000, intervals: [5_000] },
+    )
+    .not.toContain('0.00')
+  await expect(page.locator('.kpi', { hasText: 'ROAS' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Channels' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Campaigns' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Campaigns' })).toBeVisible()
+  const firstCampaign = page.locator('tbody tr th a').first()
+  await expect(firstCampaign).toBeVisible()
+  await firstCampaign.click()
+  await expect(page.getByRole('heading', { name: 'Daily metrics' })).toBeVisible()
+  await expect(page.locator('tbody tr').first()).toBeVisible()
 })

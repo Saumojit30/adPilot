@@ -36,10 +36,28 @@ const routes: RouteRecordRaw[] = [
     meta: { access: 'auth-org' },
     children: [
       { path: '', component: () => import('../views/HomeView.vue'), meta: { access: 'auth-org' } },
-      { path: 'dashboard', ...placeholder('Dashboard', 'T9'), meta: { access: 'auth-org' } },
+      {
+        path: 'dashboard',
+        component: () => import('../views/DashboardView.vue'),
+        meta: { access: 'auth-org' },
+      },
+      {
+        path: 'campaigns',
+        component: () => import('../views/CampaignsView.vue'),
+        meta: { access: 'auth-org' },
+      },
+      {
+        path: 'campaigns/:id',
+        component: () => import('../views/CampaignDetailView.vue'),
+        meta: { access: 'auth-org' },
+      },
       { path: 'alerts', ...placeholder('Alerts', 'T11'), meta: { access: 'auth-org' } },
       { path: 'reports', ...placeholder('Reports', 'T14'), meta: { access: 'auth-org' } },
-      { path: 'ad-accounts', ...placeholder('Ad accounts', 'T9'), meta: { access: 'auth-org' } },
+      {
+        path: 'ad-accounts',
+        component: () => import('../views/AdAccountsView.vue'),
+        meta: { access: 'auth-org' },
+      },
       { path: 'members', ...placeholder('Members', 'a later task'), meta: { access: 'auth-org' } },
       { path: 'audit', ...placeholder('Audit log', 'a later task'), meta: { access: 'auth-org' } },
     ],

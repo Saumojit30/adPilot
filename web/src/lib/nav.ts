@@ -13,6 +13,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', permission: 'analytics.read', task: 'T9' },
+  { label: 'Campaigns', to: '/campaigns', permission: 'analytics.read', task: 'T9' },
   { label: 'Alerts', to: '/alerts', permission: 'analytics.read', task: 'T11' },
   { label: 'Reports', to: '/reports', permission: 'analytics.read', task: 'T14' },
   { label: 'Ad accounts', to: '/ad-accounts', permission: 'adaccounts.read', task: 'T9' },

@@ -1,5 +1,6 @@
 // Hand-written DTO types mirroring Application DTOs (T8 decision 3;
-// revisit OpenAPI codegen at T9 when the surface grows).
+// T9 revisited codegen and kept hand-written — shapes are pinned in
+// api-contract and the analytics surface is stable).
 
 /** Money as decimal string, never a float (api-contract, T7). */
 export type DecimalString = string & { readonly __brand: 'DecimalString' }
@@ -47,4 +48,177 @@ export interface CreateOrganizationResponse extends AuthResponse {
     reportingCurrency: string
     sensitivity: string
   }
+}
+
+// --- Analytics (T7 endpoints, T9 dashboard) -------------------------
+// Money/ratio fields are decimal strings; impressions/clicks are
+// integers; undefined ratios are null, never a fake 0 (T7 semantics).
+
+export interface DateRangeDto {
+  from: string
+  to: string
+}
+
+/** Overview metric: value/previous decimal-string (or integer count). */
+export interface MetricChangeDto {
+  value: DecimalString | number | null
+  previous: DecimalString | number | null
+  changePct: number | null
+}
+
+export interface OverviewTotalsDto {
+  spend: MetricChangeDto
+  impressions: MetricChangeDto
+  clicks: MetricChangeDto
+  conversions: MetricChangeDto
+  revenue: MetricChangeDto
+  ctrPct: MetricChangeDto
+  cpc: MetricChangeDto
+  cpm: MetricChangeDto
+  cvrPct: MetricChangeDto
+  cpa: MetricChangeDto
+  roas: MetricChangeDto
+}
+
+export interface ChannelTotalsDto {
+  channel: string
+  spend: DecimalString
+  impressions: number
+  clicks: number
+  conversions: DecimalString
+  revenue: DecimalString
+  ctrPct: DecimalString | null
+  cpc: DecimalString | null
+  cpm: DecimalString | null
+  cvrPct: DecimalString | null
+  cpa: DecimalString | null
+  roas: DecimalString | null
+}
+
+export interface OverviewDto {
+  range: DateRangeDto
+  previousRange: DateRangeDto
+  currency: string
+  asOfUtc: string
+  totals: OverviewTotalsDto
+  byChannel: ChannelTotalsDto[]
+  lastSyncUtc: string | null
+  isStale: boolean
+}
+
+export interface TrendPointDto {
+  date: string
+  value: DecimalString | number | null
+  hasData: boolean
+}
+
+export interface TrendSeriesDto {
+  channel: string
+  points: TrendPointDto[]
+}
+
+export interface TrendDto {
+  range: DateRangeDto
+  metric: string
+  groupBy: string
+  currency: string
+  points: TrendPointDto[] | null
+  series: TrendSeriesDto[] | null
+}
+
+export interface ChannelsDto {
+  range: DateRangeDto
+  currency: string
+  items: ChannelTotalsDto[]
+}
+
+export interface CampaignRowDto {
+  id: string
+  name: string
+  channel: string
+  status: string
+  adAccountId: string
+  adAccountName: string
+  spend: DecimalString
+  impressions: number
+  clicks: number
+  conversions: DecimalString
+  revenue: DecimalString
+  ctrPct: DecimalString | null
+  cpc: DecimalString | null
+  cpm: DecimalString | null
+  cvrPct: DecimalString | null
+  cpa: DecimalString | null
+  roas: DecimalString | null
+}
+
+export interface CampaignsDto {
+  range: DateRangeDto
+  currency: string
+  items: CampaignRowDto[]
+  page: number
+  pageSize: number
+  total: number
+}
+
+export interface CampaignDayDto {
+  date: string
+  hasData: boolean
+  spend: DecimalString
+  impressions: number
+  clicks: number
+  conversions: DecimalString
+  revenue: DecimalString
+  ctrPct: DecimalString | null
+  cpc: DecimalString | null
+  cpm: DecimalString | null
+  cvrPct: DecimalString | null
+  cpa: DecimalString | null
+  roas: DecimalString | null
+}
+
+export interface CampaignDailyDto {
+  campaign: {
+    id: string
+    name: string
+    channel: string
+    status: string
+    adAccountId: string
+    adAccountName: string
+  }
+  range: DateRangeDto
+  currency: string
+  days: CampaignDayDto[]
+}
+
+// --- Ad accounts + sync (T5/T6, T9 minimal page) --------------------
+
+export interface AdAccountDto {
+  id: string
+  channel: string
+  externalAccountId: string
+  displayName: string
+  currency: string
+  status: string
+  lastSyncUtc: string | null
+  lastError: string | null
+}
+
+export interface ConnectAdAccountRequest {
+  channel: string
+  externalAccountId: string
+  credential: string
+  displayName?: string
+}
+
+export interface SyncRunDto {
+  id: string
+  adAccountId: string
+  fromDate: string
+  toDate: string
+  status: string
+  startedUtc: string
+  finishedUtc: string | null
+  rowsUpserted: number
+  error: string | null
 }

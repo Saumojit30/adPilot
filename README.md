@@ -5,16 +5,16 @@
 [![CI](https://github.com/Saumojit30/adPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Saumojit30/adPilot/actions/workflows/ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![SQL Server 2022](https://img.shields.io/badge/SQL%20Server-2022-CC2927)
-![Vue 3](https://img.shields.io/badge/Vue%203-shell-42B883)
+![Vue 3](https://img.shields.io/badge/Vue%203-dashboard-42B883)
 ![Python FastAPI planned](https://img.shields.io/badge/FastAPI-planned-009688)
 
-> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived**. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented and CI-verified** (run 50648709822), awaiting archive after review. **T6 (normalizer, idempotent ingestion, sync worker) is implemented and CI-verified** (run 50658275939), awaiting archive. **T7 (analytics API + Redis cache) is implemented and CI-verified** (run 50660377935), awaiting archive. **T8 (Vue shell: login, org switch, guards, API client) is implemented** under its approved OpenSpec change and locally verified (Vitest/MSW + build); compose/nginx serving and the Playwright real-stack smoke await CI on the next push. Everything from T9 onward is planned, not built, and is labelled as such throughout this README.
+> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived**. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented and CI-verified** (run 50648709822), awaiting archive after review. **T6 (normalizer, idempotent ingestion, sync worker) is implemented and CI-verified** (run 50658275939), awaiting archive. **T7 (analytics API + Redis cache) is implemented and CI-verified** (run 50660377935), awaiting archive. **T8 (Vue shell) and T9 (dashboard pages) are implemented** under their approved OpenSpec changes and locally verified (Vitest/MSW + build); compose/nginx serving and the Playwright real-stack smoke await CI on the next push. Everything from T10 onward is planned, not built, and is labelled as such throughout this README.
 
 ## Overview
 
 Agencies and in-house teams run campaigns across Google, Meta, and Amazon, each with its own API, field names, and currency conventions. AdPilot connects those accounts per organization (tenant), normalizes daily campaign metrics into one schema, and serves analytics, anomaly alerts, and AI-written reports on top — with tenant isolation enforced at two independent barriers so one organization's data can never surface in another's dashboard, cache, or AI report.
 
-### Built today (T0–T7)
+### Built today (T0–T9)
 
 - **Modular monolith** — six .NET projects with a strict inward dependency rule, enforced by an architecture test that fails the build on a forbidden reference.
 - **Schema + row-level security** — 17-table EF Core model, composite tenant foreign keys, and model-generated SQL Server RLS (FILTER + BLOCK predicates) over all 14 protected tables.
@@ -25,13 +25,14 @@ Agencies and in-house teams run campaigns across Google, Meta, and Amazon, each 
 - **Connectors, mocks, seed (T5)** — one `IChannelConnector` contract (pagination, cancellation, typed auth/rate-limit/transient errors) with three deterministic mock connectors emitting platform-native shapes (Google `cost_micros`, Meta spend + actions, Amazon cents/attributed sales); shared seeded generator (SHA-256 seed derivation, own PRNG, 6 campaigns × 60 days, weekend dip, the 3 seeded anomalies at pinned offsets plus must-not-alert controls); connect/disconnect endpoints (`adaccounts.write`, Admin+) with credentials stored only as AES-256-GCM ciphertext bound to the account row and never returned or logged; idempotent, production-guarded demo seed (Orgs A/B/C — metrics materialize via T6 sync, not direct seeding).
 - **Ingestion + normalization (T6)** — pure per-channel normalizers (Google micros÷1,000,000, Amazon cents÷100, Meta spend string + purchase-action-only extraction, decimal money, ratios never stored); FX rate stamped per row (reporting = spend × rate; missing pair fails the sync visibly, never a silent 1); idempotent upsert on the natural key in one transaction per run (backfill twice = same rows, same values); raw payloads stored per page before normalization, replayable, purged after 30 days; manual sync queue (202, idempotent double-queue, `adaccounts.sync` Admin+) plus Worker hourly tick with per-org tenant scopes, 60-day backfill, 3-day incremental overlap, bounded retry honouring `RetryAfter`, auth/decrypt failure marking the account Error with scheduled skip, and connection health (`lastSyncUtc` = last success) maintained. Seeded anomalies survive normalization with exact canonical values, pinned by tests for T10.
 - **Analytics API + Redis cache (T7)** — five Viewer+ endpoints (overview with previous-period change, daily trend with channel split, channel breakdown, paged campaign table, campaign daily drill-down) over one pinned metric-definition module: reporting-currency sums via per-row stamped FX rates, ratios derived from summed values at read time (never stored/averaged), undefined ratios `null` not 0, zero-filled missing days with `hasData`, decimal-string JSON. Aggregation is raw SQL only through `TenantScopedSql` (injected organization predicate + RLS backstop); aggregates are cached in Redis under org+generation keys (cache is a tenant-isolation surface, G2), invalidated by generation increment on sync success and account connect/disconnect/purge, 15-minute TTL backstop, fail-open to the database when Redis is down, freshness (`lastSyncUtc`/`isStale` >36h) computed outside the cached payload. CSV export (FR-4.5) is explicitly deferred to the T9 table view.
+- **Vue shell + dashboard (T8/T9)** — login/register/org switching with single-flight refresh, permission-driven navigation, same-origin serving (Vite proxy in dev, nginx in Compose, no CORS); dashboard KPI cards with previous-period change, ECharts trend (metric selector, split-by-channel, `hasData` gaps not zero dips), channel breakdown, server-sorted/paginated campaign table, campaign daily drill-down, minimal ad-accounts page (connect/sync/disconnect), stale-data banner, URL-query date-range state (7/30/60 + custom, ending yesterday UTC). Money stays a decimal string end to end: one sanctioned `decimalToChartNumber` conversion for chart geometry only, lint-banned everywhere else, tooltips/tables always format the exact API string.
 - **Cross-cutting** — Serilog structured JSON logs with correlation IDs, RFC 9457 problem details with stable error codes, health/readiness endpoints, OpenAPI in Development, Docker Compose stack, GitHub Actions CI with Testcontainers integration tests against real SQL Server.
 
 ### Planned (not built yet)
 
 | Capability | Task |
 | --- | --- |
-| Vue 3 dashboard pages, charts, alerts screen | T9/T11 |
+| Vue 3 alerts screen | T11 |
 | Statistical anomaly detection + alerts API | T10 |
 | MCP tool server with per-tenant token validation | T12 |
 | Python FastAPI AI service (number-validated reports) | T13/T14 |
@@ -45,7 +46,7 @@ Dashed nodes are planned components that do not exist in code yet.
 ```mermaid
 flowchart TB
     subgraph clients["Clients"]
-        VUE["Vue 3 shell (T8)<br/>dashboard planned T9"]
+        VUE["Vue 3 shell + dashboard (T8/T9)"]
         API_C["API consumers"]
     end
 
@@ -193,7 +194,7 @@ curl -i http://localhost:5000/api/v1/health/live
 curl -i http://localhost:5000/api/v1/health/ready
 ```
 
-## Web shell (T8)
+## Web shell + dashboard (T8/T9)
 
 `web/` is Vue 3 + TypeScript + Vite + Pinia + Vue Router, custom CSS
 design tokens (light/dark), no component library. The browser always
@@ -209,6 +210,11 @@ npm run dev        # http://localhost:5173, proxies /api -> localhost:5000
 npm test           # Vitest + MSW (client logic only)
 npm run build      # vue-tsc + vite build
 ```
+
+ECharts is modular-imported and lazy-loaded with the dashboard
+routes only: the main bundle stays ~115 kB (44 kB gzip); chart
+chunks (~370 kB gzip total) load on first dashboard/campaign-detail
+visit, never on login/shell.
 
 ## Development
 
@@ -236,7 +242,9 @@ Package versions are pinned centrally in `Directory.Packages.props`; nullable re
 | `docker compose up` end-to-end + readiness | ✅ CI-verified | compose-smoke job, same run |
 | T4/T5 runtime (accept-under-RLS, audit grant, races, seed on SQL Server) | ✅ CI-verified | [Run 50648709822](https://github.com/Saumojit30/adPilot/actions/runs/50648709822), commit `96617da` |
 | T6 upsert/claim/index under RLS, concurrent queue, migration, audit grant, worker loop | ✅ CI-verified | Run 50658275939 |
-| T7 SQL aggregation values, RLS + warm-cache isolation, index migration, real Redis invalidation/TTL/fail-open | ⚠️ CI-pending | Testcontainers tests written (44 skipped locally total, DockerUnavailable); verified on next push |
+| T7 SQL aggregation values, RLS + warm-cache isolation, index migration, real Redis invalidation/TTL/fail-open | ✅ CI-verified | Run 50660377935 |
+| T8/T9 web shell + dashboard (Vitest/MSW client logic, build) | ✅ Locally verified | Vitest 33/33, lint/typecheck/build clean (2026-12-21, T9) |
+| Compose nginx serving + Playwright real-stack smoke (login/switch, seeded KPIs, drill-down) | ⚠️ CI-pending | Written; verified on next push |
 | ELK profile | ⚠️ Unverified | Full wiring is T15 |
 
 Local identity/tenant API tests run against EF Core SQLite in-memory as a substitute database: they prove endpoint, token, and filter logic only, and prove nothing about SQL Server RLS — that proof comes from the CI Testcontainers suite.
@@ -252,9 +260,9 @@ Local identity/tenant API tests run against EF Core SQLite in-memory as a substi
 | T4 | Roles, invitations, switch organization, audit | ✅ Implemented, CI-verified, awaiting archive |
 | T5 | Connector interface, mock connectors, seed generator | ✅ Implemented, CI-verified, awaiting archive |
 | T6 | Normalizer, idempotent upsert, SyncRun, worker job | ✅ Implemented, CI-verified, awaiting archive |
-| T7 | Analytics API with Redis cache | ✅ Implemented, awaiting CI + archive |
+| T7 | Analytics API with Redis cache | ✅ Implemented, CI-verified, awaiting archive |
 | T8 | Vue shell: login, org switch, guards, API client | ✅ Implemented, locally verified; compose/Playwright CI pending push |
-| T9 | Vue dashboard pages | Planned |
+| T9 | Vue dashboard pages | ✅ Implemented, locally verified; Playwright CI pending push |
 | T10 | Anomaly detector + alerts API | Planned |
 | T11 | Vue alerts screen | Planned |
 | T12 | MCP server: tools, token validation, security tests | Planned |

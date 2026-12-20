@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import PageHeader from '../components/PageHeader.vue'
 import { useAuthStore } from '../stores/auth'
 
@@ -13,9 +14,10 @@ const auth = useAuthStore()
   <section class="card">
     <h2>Workspace ready</h2>
     <p class="muted">
-      The shell is live: session, organization switching and permission-aware navigation. Dashboard
-      charts arrive in T9, alerts in T11 and AI reports in T14 — the placeholders in the sidebar
-      name their delivering task rather than showing fake data.
+      Head to the <RouterLink to="/dashboard">dashboard</RouterLink> for KPIs, trends and channel
+      breakdown, or <RouterLink to="/campaigns">campaigns</RouterLink> for the sortable campaign
+      table. Alerts arrive in T11 and AI reports in T14 — the placeholders in the sidebar name their
+      delivering task rather than showing fake data.
     </p>
     <p class="muted">
       Permissions in this organization: {{ auth.permissions.join(', ') || 'none' }}

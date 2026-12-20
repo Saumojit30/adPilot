@@ -60,6 +60,8 @@ const NO_RETRY_PATHS = ['/auth/login', '/auth/register', '/auth/refresh']
 export interface RequestOptions {
   method?: string
   body?: unknown
+  /** AbortSignal for composable cancellation (T9 design §8). */
+  signal?: AbortSignal
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -82,6 +84,7 @@ async function request<T>(path: string, options: RequestOptions, mayRetry: boole
     method: options.method ?? 'GET',
     headers,
     ...(body !== undefined ? { body } : {}),
+    ...(options.signal ? { signal: options.signal } : {}),
   })
 
   if (response.status === 204) return undefined as T

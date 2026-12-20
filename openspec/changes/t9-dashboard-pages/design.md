@@ -195,7 +195,18 @@ screen-reader path), chart canvas `aria-label` summary.
   MSW evidence proves client logic only, never the
   real API (T8 honesty rule).
 
-## 10. Open decisions
+## 10. Decisions — RESOLVED 2026-12-21 (all as recommended)
+
+User approved: (1) ECharts modular lazy chunk; (2) presets 7/30/60 +
+custom, default 30 ending yesterday UTC; (3) URL query range state;
+(4) spend neutral / ROAS+conversions up-good / CPA up-bad;
+(5) minimal ad-accounts page in T9; (6) no client cache beyond
+in-flight dedupe. Implementation notes: lint bans `Number(...)`
+everywhere in `src` except `chartNumbers.ts` (probe-proven);
+jsdom test setup uses Node's transferable AbortController so
+cancellation is genuinely exercised; Playwright seeded-KPI test
+polls the dashboard until Worker sync lands (metrics materialize
+via T6 sync, not the seed).
 
 1. **Chart library** — (a) **ECharts, modular
    `echarts/core` imports, lazy route chunk**

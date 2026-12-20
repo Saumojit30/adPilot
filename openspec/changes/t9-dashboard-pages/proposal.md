@@ -1,7 +1,11 @@
 # T9 — Vue dashboard pages
 
-Status: PROPOSAL, planning only. No `src/`/`web/`/`tests/`
-changes in this commit. Backlog task T9 in
+Status: IMPLEMENTED 2026-12-21 (feat commit `39634ec`), not
+archived — archive after CI green + user review. All six decisions
+approved as recommended (ECharts modular lazy chunk; presets
+7/30/60 + custom default 30 ending yesterday UTC; URL query range
+state; spend-neutral KPI colour; minimal ad-accounts page in T9; no
+client cache beyond in-flight dedupe). No backend change was needed. Backlog task T9 in
 `docs/task-backlog.md` (depends on T7, T8; FR-4.1 to 4.4;
 done when "US-4 and US-5 scenarios pass"). T0–T3
 done/archived/CI-verified; T4+T5 CI-verified (run

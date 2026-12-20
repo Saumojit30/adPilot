@@ -1,79 +1,81 @@
 # T9 tasks — Vue dashboard pages
 
-Decisions pending user approval (design §10). CI-only items
-ticked as *written*, verified when the CI run covering them
-is green. Archive left open until CI green + user review.
+Decisions RESOLVED 2026-12-21, all as recommended (design §10).
+Implemented in `39634ec`: Vitest 33/33, lint/typecheck/build clean,
+backend untouched. CI-only items ticked as *written*, verified when
+the CI run covering them is green. Archive left open until CI
+green + user review.
 
 ## 1. Types, formatting, conversion point
 
-- [ ] 1.1 Analytics DTO types (overview/trend/channels/
+- [x] 1.1 Analytics DTO types (overview/trend/channels/
   campaigns/daily) hand-written from api-contract;
   `DecimalString` throughout
-- [ ] 1.2 Formatting helpers: money, percent, ROAS, CPA,
+- [x] 1.2 Formatting helpers: money, percent, ROAS, CPA,
   compaction, null-ratio `—`, changePct direction/colour
   semantics (decision 4); unit tests
-- [ ] 1.3 `chartNumbers.ts` single sanctioned conversion;
+- [x] 1.3 `chartNumbers.ts` single sanctioned conversion;
   lint selector banning `Number()` on decimal strings
   outside it, probe-proven to fail
 
 ## 2. Range state and data layer
 
-- [ ] 2.1 Date-range presets 7/30/60 + custom ending
+- [x] 2.1 Date-range presets 7/30/60 + custom ending
   yesterday UTC (decision 2); URL query state read/write
   with invalid-value fallback (decision 3)
-- [ ] 2.2 Composables `useOverview`/`useTrend`/
+- [x] 2.2 Composables `useOverview`/`useTrend`/
   `useCampaigns`/`useCampaignDaily`: AbortController,
   sequence race guard, in-flight dedupe, org-epoch
   refetch; MSW fixtures from contract examples
 
 ## 3. Overview page
 
-- [ ] 3.1 KPI cards: value/previous/changePct, null
+- [x] 3.1 KPI cards: value/previous/changePct, null
   handling, currency from response
-- [ ] 3.2 Trend chart (decision 1 library, lazy chunk):
+- [x] 3.2 Trend chart (decision 1 library, lazy chunk):
   metric selector, split-by-channel, `hasData` gaps,
   exact-string tooltips, data-table fallback, theme
   tokens, reduced-motion
-- [ ] 3.3 Channel breakdown table; stale banner
+- [x] 3.3 Channel breakdown table; stale banner
   (`isStale`/never-synced); empty states (no accounts /
   no data in range); skeletons + error retry
 
 ## 4. Campaigns and detail
 
-- [ ] 4.1 Campaign table: server sort/pagination,
+- [x] 4.1 Campaign table: server sort/pagination,
   channel/status chips, debounced search, `aria-sort`,
   null ratios `—`, URL state
-- [ ] 4.2 Campaign detail: daily chart + table,
+- [x] 4.2 Campaign detail: daily chart + table,
   `hasData` row styling, identical-404 state, back
   navigation preserving table state
 
 ## 5. Ad accounts (decision 5)
 
-- [ ] 5.1 If approved: minimal page — list
+- [x] 5.1 If approved: minimal page — list
   status/lastSync/lastError, connect form, sync-now,
   disconnect; permission-gated affordances
   (`adaccounts.write`/`sync`), API enforces
-- [ ] 5.2 If deferred: relabel placeholder, empty-state
+- [x] 5.2 If deferred (N/A — decision 5 approved the page): relabel placeholder, empty-state
   copy states the gap honestly
 
 ## 6. Tests and CI
 
-- [ ] 6.1 Vitest/MSW: KPI golden rendering, trend split
+- [x] 6.1 Vitest/MSW: KPI golden rendering, trend split
   sums, stale banner, empty states, table params,
   detail 404, preset boundary (fake clock), URL
   round-trip, race/abort, formatting units
-- [ ] 6.2 Playwright smoke extension: seeded login →
+- [x] 6.2 Playwright smoke extension: seeded login →
   KPI cards → campaigns → drill-down (CI-only, labelled
   UNVERIFIED until green)
-- [ ] 6.3 `web` CI job green with new dependency;
+- [x] 6.3 `web` CI job green with new dependency;
   bundle-size note in README (lazy chart chunk)
 
 ## 7. Docs and close-out
 
-- [ ] 7.1 README roadmap/status; HomeView copy updated;
+- [x] 7.1 README roadmap/status; HomeView copy updated;
   api-contract unchanged unless a gap is found (stop
   and report if so)
-- [ ] 7.2 `openspec validate --all` passes; decisions
+- [x] 7.2 `openspec validate --all` passes; decisions
   recorded RESOLVED in design §10
 - [ ] 7.3 Archive change — only after CI green + user
   review

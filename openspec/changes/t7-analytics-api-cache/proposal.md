@@ -1,7 +1,12 @@
 # T7 — Analytics API with Redis cache
 
-Status: DRAFTED 2026-12-20, planning only, awaiting user approval
-of the six decisions in design.md §10. Backlog task T7 in
+Status: IMPLEMENTED 2026-12-20 under user approval of all six
+recommended decisions in design.md §10 (div-zero ratio null;
+zero-fill + hasData; Redis fail-open; 15-min TTL backstop +
+generation invalidation; default last 30 days ending yesterday
+UTC; raw SQL via TenantScopedSql). CSV export FR-4.5 deferred as
+recorded. Not archived: archive after CI verification + user
+review, as with T4–T6. Backlog task T7 in
 `docs/task-backlog.md` (depends on T6; FR-4.1 to FR-4.4; done when
 "Totals match raw sums; cache invalidated after sync"). T0–T3
 done/archived/CI-verified; T4+T5 implemented, pushed (`96617da`),

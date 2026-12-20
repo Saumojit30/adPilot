@@ -276,7 +276,8 @@ FR-4.5 (deferred, proposal); budget recommendations (T16);
 week/month granularity; account-level filter on overview;
 distributed cache lock; archiving T4–T6.
 
-## 10. Open decisions
+## 10. Decisions (RESOLVED 2026-12-20, user approved all
+recommendations)
 
 1. **Division by zero:** ratio null *(recommended)* vs 0.
    Null is truthful and sorts last; 0 matches some dashboards

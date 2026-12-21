@@ -456,12 +456,13 @@ no threshold tuning after):
   or high (never low), exponent clamped ≤ 1, and
   `saturation_not_observed` present — the generator's
   revenue is spend-proportional by construction.
-- Optimize at baseline total shifts spend Google →
-  Meta (Meta's catalogue-weighted ROAS exceeds
-  Google's), Meta lands at its recommended max within
-  one cent (bound-driven optimum on near-linear data),
-  Google stays at or above its recommended min, and
-  allocations sum to the total exactly.
+- Optimize at baseline total shifts spend Meta →
+  Google (corrected pin, §13.1: fitted marginal ROAS
+  is higher on Google), Meta lands at its recommended
+  min within one cent (bound-driven optimum on
+  near-linear data), Google stays at or below its
+  recommended max, and allocations sum to the total
+  exactly.
 - Custom projection dragging Meta beyond 2× its
   historical max daily spend returns the
   `extrapolation_beyond_2x_historical_max` warning;
@@ -479,7 +480,17 @@ real Redis generation invalidation, and compose
 Api→ai-service smoke are CI-only and labelled
 UNVERIFIED until CI runs them.
 
-## 11. Decisions — awaiting approval (recommendation first)
+## 11. Decisions — RESOLVED 2026-12-21
+
+User approved all seven recommendations as written
+("Approve recommendations, implement simulator"):
+saved scenario table with accept/reject + audit;
+service-token header for ai-service math endpoints;
+numpy log-linear OLS + analytic optimizer (no scipy);
+`simulations.read` Viewer+ / `simulations.save`
+Analyst+; channel-level v1; recommended bounds
+50%–150% with hard max 3× warned exploration; T7
+generation cache reuse, fail-open.
 
 1. **Scenario persistence** — saved scenarios in a new
    `BudgetSimulationScenario` table with accept/reject
@@ -565,3 +576,40 @@ UNVERIFIED until CI runs them.
 - Archive only after CI green + user review, per
   process; T4–T14 archiving is likewise still pending
   and is not bundled into this change.
+
+## 13. Implementation deviations (2026-12-21)
+
+1. **Seeded acceptance direction corrected (math over
+   pin).** §10/spec originally pinned optimize shifting
+   Google→Meta with Meta at recommended max. Replicating
+   the deterministic generator and fitting the actual
+   last-30-day seeded series before writing the fitter
+   showed the opposite: Google avg spend 2440.19, ROAS
+   3.0304, revenue fit b=1.1101 (clamped to 1,
+   marginal ≈3.02); Meta avg 1685.38, ROAS 3.0077,
+   b=0.9937→clamped (marginal ≈3.01). Honest marginal
+   equalization shifts **Meta→Google**, Meta at its
+   recommended minimum. Thresholds were not fudged to
+   force the pinned direction; the .NET seeded test, CI
+   smoke, and spec scenario assert the corrected
+   direction. Confidence medium (clamp cap) and
+   `saturation_not_observed` hold as pinned.
+2. **InitialCreate RLS amendment.** The initial
+   migration's security policy is generated from the
+   current model, which now includes
+   `BudgetSimulationScenario` — on a fresh database it
+   would reference the table before the T16 migration
+   creates it, and on an existing database the policy
+   would never gain the new predicates. InitialCreate
+   now excludes the scenario table from the initial
+   policy; the T16 migration adds its FILTER/BLOCK
+   predicates after creating the table (Down drops
+   predicates first). Already-applied databases are
+   unaffected (EF does not re-run applied migrations);
+   fresh databases get 15 FILTER / 30 BLOCK. Offline
+   script regenerated and grep-verified 15/30.
+3. **Save accepts optimize mode without allocations**
+   (server recomputes the optimal split for the
+   snapshot), mirroring project; custom save requires
+   the exact allocation set. Client projections are
+   never trusted either way.

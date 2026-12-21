@@ -1,7 +1,9 @@
 # T16 — Budget Reallocation Simulator
 
-Status: DRAFT 2026-12-21 — planning only, awaiting
-approval of design §11 decisions. This evolves and
+Status: APPROVED + IMPLEMENTED 2026-12-21 (all 7
+recommendations approved; see design §11 RESOLVED
+and §13 deviations). Unarchived pending CI green +
+user review. This change
 replaces the original T16 rule-based budget
 recommendations in `docs/task-backlog.md` (depends on
 T7; FR-7.1 to FR-7.3; US-8). T0–T14 core is complete;

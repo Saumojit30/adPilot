@@ -57,9 +57,11 @@ exactly to the cent.
 #### Scenario: Optimal split on seeded Org A
 - **WHEN** the user applies the optimal split at the
   baseline total
-- **THEN** spend shifts from Google to Meta, Meta lands
-  at its recommended max within one cent, and
-  allocations sum to the total exactly
+- **THEN** spend shifts from Meta to Google (higher
+  marginal ROAS on Google in the seeded data; corrected
+  pin, design §13.1), Meta lands at its recommended
+  min within one cent, and allocations sum to the
+  total exactly
 
 ### Requirement: Optimizer guardrails
 The optimizer SHALL respect recommended bounds, SHALL

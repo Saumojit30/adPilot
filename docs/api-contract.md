@@ -146,7 +146,13 @@ Reports (M6) and budgets (M7)
 | GET /reports/{id} | V | Status and content; poll until Completed or Failed | FR-6.3 |
 | GET /reports/{id}/tool-calls | A | The tool-call log behind the citations | FR-6.4 |
 | GET /reports/{id}/export | V | format=md or pdf | FR-6.5 |
-| GET and PUT /budgets/current | D | Total budget and per-channel limits | FR-7.1 |
+| GET and PUT /budgets/current | D | Total budget and per-channel limits (planned; not built) | FR-7.1 |
+| GET /simulations/baseline?days=30\|60\|90 | V | Fitted channel curves summary, current daily averages, bounds, confidence, warnings (T16) | FR-7.2 |
+| POST /simulations/project | V | Custom allocations or bounded optimal split at a fixed total; projected revenue/conversions/ROAS, impact range, marginal ROAS, confidence, reasons, warnings; decimal-string money, cent-exact sum (T16) | FR-7.2 |
+| POST /simulations/scenarios | A | Save scenario snapshot (server-recomputed); audited (T16) | FR-7.3 |
+| GET /simulations/scenarios | V | Paged scenario history, optional status filter (T16) | FR-7.3 |
+| GET /simulations/scenarios/{id} | V | Scenario detail with immutable snapshot (T16) | FR-7.3 |
+| POST /simulations/scenarios/{id}/accept or reject | A | Record the decision; nothing is applied automatically; audited (T16) | FR-7.3 |
 | GET /recommendations | V | Pending and decided | FR-7.2 |
 | POST /recommendations/{id}/accept or reject | A | Record the decision; nothing is applied automatically | FR-7.3 |
 

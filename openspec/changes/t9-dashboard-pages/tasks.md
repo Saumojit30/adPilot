@@ -79,3 +79,15 @@ green + user review.
   recorded RESOLVED in design §10
 - [ ] 7.3 Archive change — only after CI green + user
   review
+
+## 8. Bugfix — dedupe abort (2026-12-21, CI 50802383947)
+
+- [x] 8.1 `dedupedRequest` shared promise carries no
+  caller `AbortSignal`; per-composable controller removed,
+  sequence guard is the stale-result protection
+  (design §8 bugfix note)
+- [x] 8.2 Regression test: two instances same path, first
+  unmounts mid-flight, second receives data, one network
+  call; proven failing pre-fix
+- [ ] 8.3 CI green: Playwright KPI poll non-zero on the
+  real stack (archive gate, with 7.3)

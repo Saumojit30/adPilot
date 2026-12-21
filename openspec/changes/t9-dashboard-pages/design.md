@@ -176,6 +176,35 @@ screen-reader path), chart canvas `aria-label` summary.
   identical in-flight requests deduped only. Org epoch
   change aborts and refetches everything (T8 purge).
 
+### Bugfix 2026-12-21 — deduped request must not carry a caller signal
+
+CI 50802383947: diagnostic sync passed and anomalies
+returned 200, but every analytics overview/trend/channels
+request 500'd with `TaskCanceled` in EF connection open
+(~50 ms) and the KPI poll stayed zero. Root cause was
+client-side: `dedupedRequest` created the shared in-flight
+promise with the **first caller's** `AbortSignal`. On
+dashboard remount / org-epoch bump, the new instance got
+the existing promise tied to the old instance's signal;
+the old instance's unmount abort then rejected the shared
+promise for the new instance too. `load()` suppresses
+`AbortError`, so data stayed null with no error and no
+retry — and each Playwright reload repeated the pattern.
+
+Fix: the shared underlying request runs with **no caller
+signal** (`dedupedRequest(path)`); per-instance stale
+protection is the monotonic sequence guard, which already
+dropped superseded responses. The per-composable
+`AbortController` is removed entirely — a superseded or
+unmounted instance simply stops listening (sequence bump),
+and the idempotent GET finishing server-side is harmless.
+Refcounted abort was rejected as complexity for no
+observable gain. Regression test: two `useFetch`
+instances on the same path, first unmounts mid-flight,
+second still receives data, exactly one network call —
+proven failing against the pre-fix code. CI-green
+(Playwright KPI poll non-zero) remains the archive gate.
+
 ## 9. Tests
 
 - Vitest + MSW fixtures shaped from api-contract/T7

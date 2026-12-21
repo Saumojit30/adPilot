@@ -165,6 +165,17 @@ describe('ad accounts page (decision 5)', () => {
 })
 
 describe('useFetch race/abort guard (design §8)', () => {
+  // One harness component definition for both tests
+  // (vue/one-component-per-file); path supplied per mount.
+  function harness(path: () => string) {
+    return defineComponent({
+      setup() {
+        const state = useFetch<{ v: string }>(path)
+        return () => h('div', state.data.value?.v ?? 'none')
+      },
+    })
+  }
+
   it('out-of-order response never overwrites newer state', async () => {
     server.use(
       http.get('/api/v1/probe', async ({ request }) => {
@@ -175,14 +186,7 @@ describe('useFetch race/abort guard (design §8)', () => {
     )
     const pinia = createPinia()
     const path = ref('/probe?v=1')
-    let state: ReturnType<typeof useFetch<{ v: string }>> | undefined
-    const Harness = defineComponent({
-      setup() {
-        state = useFetch<{ v: string }>(() => path.value)
-        return () => h('div', state?.data.value?.v ?? 'none')
-      },
-    })
-    const wrapper = mount(Harness, { global: { plugins: [pinia] } })
+    const wrapper = mount(harness(() => path.value), { global: { plugins: [pinia] } })
     useAuthStore(pinia).initClientHooks(() => undefined)
     path.value = '/probe?v=2'
     await flushPromises()
@@ -190,5 +194,30 @@ describe('useFetch race/abort guard (design §8)', () => {
     await new Promise((r) => setTimeout(r, 90))
     await flushPromises()
     expect(wrapper.text()).toBe('2')
+  })
+
+  // Regression (CI 50802383947): the deduped shared promise carried
+  // the first caller's AbortSignal, so the first instance unmounting
+  // (dashboard remount / org-epoch) aborted the request for the
+  // second instance too — data stayed null, AbortError suppressed.
+  it('first instance unmounting does not abort the shared request for the second', async () => {
+    let calls = 0
+    server.use(
+      http.get('/api/v1/probe-shared', async () => {
+        calls++
+        await new Promise((r) => setTimeout(r, 60))
+        return HttpResponse.json({ v: 'shared' })
+      }),
+    )
+    const pinia = createPinia()
+    const Harness = harness(() => '/probe-shared')
+    const first = mount(Harness, { global: { plugins: [pinia] } })
+    useAuthStore(pinia).initClientHooks(() => undefined)
+    const second = mount(Harness, { global: { plugins: [pinia] } })
+    // First instance leaves while the shared request is in flight.
+    first.unmount()
+    await vi.waitFor(() => expect(second.text()).toBe('shared'))
+    // Dedupe preserved: one network request served both instances.
+    expect(calls).toBe(1)
   })
 })

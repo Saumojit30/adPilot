@@ -16,6 +16,20 @@ public sealed class ProblemDetailsExceptionMiddleware(
         {
             await next(context);
         }
+        catch (OperationCanceledException)
+            when (context.RequestAborted.IsCancellationRequested)
+        {
+            // Client closed the request (browser abort/remount/
+            // reload): not a server error. 499 (nginx convention),
+            // no error log, no problem body — nobody is listening.
+            // CI 50805278599: analytics aborts logged as 500s hid
+            // the real signal.
+            if (!context.Response.HasStarted)
+            {
+                context.Response.Clear();
+                context.Response.StatusCode = 499;
+            }
+        }
         catch (Exception ex)
         {
             var correlationId = context.Items.TryGetValue(CorrelationId.HeaderName, out var value)

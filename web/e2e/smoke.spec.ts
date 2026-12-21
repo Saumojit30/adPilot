@@ -73,7 +73,20 @@ test('seeded dashboard KPIs and campaign drill-down', async ({ page }) => {
   await expect
     .poll(
       async () => {
+        // Let the dashboard data load settle before reloading:
+        // reloading mid-flight aborts analytics requests in the
+        // browser (CI 50805278599, nginx 499s). Server compute is
+        // decoupled from disconnect, but the test should still
+        // observe a settled page, not race its own reloads.
+        await page
+          .waitForLoadState('networkidle', { timeout: 10_000 })
+          .catch(() => undefined)
+        const text = (await spendCard.textContent()) ?? ''
+        if (!text.includes('0.00')) return text
         await page.reload()
+        await page
+          .waitForLoadState('networkidle', { timeout: 10_000 })
+          .catch(() => undefined)
         return (await spendCard.textContent()) ?? ''
       },
       { timeout: 120_000, intervals: [5_000] },

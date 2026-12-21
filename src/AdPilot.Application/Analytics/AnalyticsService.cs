@@ -218,11 +218,11 @@ public sealed class AnalyticsService(
     {
         var cached = await CachedAsync(
             "overview", Canonical(range),
-            async () =>
+            async token =>
             {
                 var previous = range.Previous();
-                var data = await store.GetOverviewAsync(range, previous, ct);
-                var info = await store.GetOrgInfoAsync(ct);
+                var data = await store.GetOverviewAsync(range, previous, token);
+                var info = await store.GetOrgInfoAsync(token);
                 var currentByChannel = ByChannel(
                     data.AccountChannels, data.Current);
                 var current = Sum(data.Current);
@@ -260,10 +260,10 @@ public sealed class AnalyticsService(
             Canonical(range)
                 + $"&groupBy={(groupByChannel ? "channel" : "none")}"
                 + $"&metric={AnalyticsMetricParsing.Name(metric)}",
-            async () =>
+            async token =>
             {
-                var info = await store.GetOrgInfoAsync(ct);
-                var rows = await store.GetTrendAsync(range, groupByChannel, ct);
+                var info = await store.GetOrgInfoAsync(token);
+                var rows = await store.GetTrendAsync(range, groupByChannel, token);
                 if (!groupByChannel)
                 {
                     var points = MetricCalculator.ZeroFill(
@@ -314,10 +314,10 @@ public sealed class AnalyticsService(
         DateRange range, CancellationToken ct) =>
         CachedAsync(
             "channels", Canonical(range),
-            async () =>
+            async token =>
             {
-                var info = await store.GetOrgInfoAsync(ct);
-                var rows = await store.GetChannelsAsync(range, ct);
+                var info = await store.GetOrgInfoAsync(token);
+                var rows = await store.GetChannelsAsync(range, token);
                 return new ChannelsDto(
                     DateRangeDto.Of(range),
                     info.Currency,
@@ -340,10 +340,10 @@ public sealed class AnalyticsService(
             + $"&status={query.Status?.ToString().ToLowerInvariant() ?? ""}";
         return CachedAsync(
             "campaigns", canonical,
-            async () =>
+            async token =>
             {
-                var info = await store.GetOrgInfoAsync(ct);
-                var page = await store.GetCampaignsAsync(query, ct);
+                var info = await store.GetOrgInfoAsync(token);
+                var page = await store.GetCampaignsAsync(query, token);
                 return new CampaignsDto(
                     DateRangeDto.Of(query.Range),
                     info.Currency,
@@ -369,7 +369,10 @@ public sealed class AnalyticsService(
         var gate = stampede.For(
             AnalyticsCacheKey.Build(
                 organizationId, entry.Generation, "campaign-daily", canonical));
-        await gate.WaitAsync(ct);
+        // Decoupled from client disconnect (CI 50805278599): the
+        // gate wait and compute below must complete and fill the
+        // cache even if the browser aborts/remounts mid-load.
+        await gate.WaitAsync(CancellationToken.None);
         try
         {
             entry = await TryGetAsync(
@@ -380,13 +383,15 @@ public sealed class AnalyticsService(
                     entry.Value, JsonOptions);
             }
 
-            var data = await store.GetCampaignDailyAsync(campaignId, range, ct);
+            using var computeCts = new CancellationTokenSource(ComputeTimeout);
+            var data = await store.GetCampaignDailyAsync(
+                campaignId, range, computeCts.Token);
             if (data is null)
             {
                 return null; // 404s are not cached.
             }
 
-            var info = await store.GetOrgInfoAsync(ct);
+            var info = await store.GetOrgInfoAsync(computeCts.Token);
             var days = MetricCalculator.ZeroFill(range, data.Days)
                 .Select(p =>
                 {
@@ -403,7 +408,8 @@ public sealed class AnalyticsService(
                 data.Header, DateRangeDto.Of(range), info.Currency, days);
             await TrySetAsync(
                 organizationId, entry.Generation, "campaign-daily",
-                canonical, JsonSerializer.Serialize(dto, JsonOptions), ct);
+                canonical, JsonSerializer.Serialize(dto, JsonOptions),
+                CancellationToken.None);
             return dto;
         }
         finally
@@ -412,9 +418,15 @@ public sealed class AnalyticsService(
         }
     }
 
+    // Bounded compute budget, independent of the request token:
+    // a browser abort/remount must not strand the cache empty for
+    // every reload (CI 50805278599). 30s is far above observed
+    // aggregate query time; SQL command timeout is the backstop.
+    private static readonly TimeSpan ComputeTimeout = TimeSpan.FromSeconds(30);
+
     private async Task<T> CachedAsync<T>(
         string endpoint, string canonicalParams,
-        Func<Task<T>> compute, CancellationToken ct)
+        Func<CancellationToken, Task<T>> compute, CancellationToken ct)
     {
         var organizationId = tenant.RequireOrganizationId();
         var entry = await TryGetAsync(
@@ -426,7 +438,11 @@ public sealed class AnalyticsService(
 
         var gate = stampede.For(AnalyticsCacheKey.Build(
             organizationId, entry.Generation, endpoint, canonicalParams));
-        await gate.WaitAsync(ct);
+        // Gate wait decoupled from client disconnect: the holder's
+        // compute is bounded by ComputeTimeout, so this wait is
+        // bounded in practice and the double-checked read below
+        // normally hits the entry the holder just filled.
+        await gate.WaitAsync(CancellationToken.None);
         try
         {
             // Double-checked read: another request may have filled it.
@@ -437,10 +453,12 @@ public sealed class AnalyticsService(
                 return JsonSerializer.Deserialize<T>(entry.Value, JsonOptions)!;
             }
 
-            var value = await compute();
+            using var computeCts = new CancellationTokenSource(ComputeTimeout);
+            var value = await compute(computeCts.Token);
             await TrySetAsync(
                 organizationId, entry.Generation, endpoint, canonicalParams,
-                JsonSerializer.Serialize(value, JsonOptions), ct);
+                JsonSerializer.Serialize(value, JsonOptions),
+                CancellationToken.None);
             return value;
         }
         finally
@@ -463,8 +481,8 @@ public sealed class AnalyticsService(
             // Fail open (decision 3): cache failure never fails a read,
             // cancellation included \u2014 a cache-internal
             // TaskCanceledException (CI 50793379846) is not caller
-            // cancellation; genuine caller cancellation surfaces in
-            // the compute/store path below.
+            // cancellation. Compute below is decoupled from the
+            // request token entirely (CI 50805278599).
             logger.LogWarning(
                 ex, "Analytics cache read failed for {Endpoint}; serving uncached.",
                 endpoint);

@@ -120,3 +120,23 @@
       unconfigured Redis misses. UnitTests 349/349.
 - [ ] 8.4 CI green on compose (dashboard KPIs non-zero) — archive
       stays blocked on it.
+
+## 9. Bugfix — compute decoupled from client disconnect (2026-12-21, CI 50805278599)
+
+- [x] 9.1 Root cause: cache fix landed, but browser abort/remount
+      still canceled the request token during SQL compute
+      (analytics 500 TaskCanceled in EF open, nginx 499); cache
+      never filled, every reload repeated the canceled compute.
+- [x] 9.2 Fix: CachedAsync stampede-gate wait uses
+      CancellationToken.None (holder compute is bounded),
+      compute delegate receives its own 30s bounded token, cache
+      set uses None; campaign-daily path same. First load fills
+      cache even if the browser disconnects; next load hits it.
+- [x] 9.3 ProblemDetails middleware: OperationCanceledException
+      with RequestAborted canceled => 499, no error log/body;
+      internal cancellation without client abort stays 500.
+- [x] 9.4 Regression tests: caller cancels mid-compute, compute
+      token unaffected, cache filled, second call cached;
+      middleware 499 vs 500. Playwright KPI poll waits for
+      networkidle settle before reload cycles (T9 §9).
+- [ ] 9.5 CI green on compose (dashboard KPIs non-zero) — with 8.4.

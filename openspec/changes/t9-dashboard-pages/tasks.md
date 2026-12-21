@@ -91,3 +91,11 @@ green + user review.
   call; proven failing pre-fix
 - [ ] 8.3 CI green: Playwright KPI poll non-zero on the
   real stack (archive gate, with 7.3)
+
+## 9. Bugfix — KPI poll settle (2026-12-21, CI 50805278599)
+
+- [x] 9.1 Playwright KPI poll waits for networkidle (10s cap,
+      best-effort) before reading/reloading, so the test does
+      not abort in-flight analytics requests every cycle.
+      Server-side compute decoupling is T7 §9.
+- [ ] 9.2 CI green: Playwright KPI poll non-zero (with 8.3/7.3).

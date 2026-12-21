@@ -230,6 +230,36 @@ public sealed class AnalyticsCacheTests
     }
 
     [Fact]
+    public async Task Caller_cancel_during_compute_still_fills_cache()
+    {
+        // Regression (CI 50805278599): browser abort/remount cancels
+        // the request token mid-compute; compute must run on its own
+        // bounded token, fill the cache, and the next load hits it
+        // instead of repeating the canceled compute every reload.
+        var h = new Harness();
+        using var caller = new CancellationTokenSource();
+        var computeTokenCanceled = true;
+        h.Store.OnOverviewCompute = async token =>
+        {
+            caller.Cancel(); // browser disconnects mid-compute
+            await Task.Delay(10);
+            computeTokenCanceled = token.IsCancellationRequested;
+        };
+        using var scope = h.Tenant.BeginOrganization(OrgA);
+        var service = h.Service();
+
+        await service.GetOverviewAsync(Range, caller.Token);
+        Assert.False(computeTokenCanceled);
+        Assert.Equal(1, h.Store.OverviewCalls);
+
+        h.Store.OnOverviewCompute = null;
+        var second = await service.GetOverviewAsync(
+            Range, CancellationToken.None);
+        Assert.Equal("1000.00", second.Totals.Spend.Value?.ToString());
+        Assert.Equal(1, h.Store.OverviewCalls); // cache filled despite abort
+    }
+
+    [Fact]
     public async Task Redis_cache_concurrent_canceled_callers_fail_open()
     {
         // Regression (CI 50793379846): concurrent dashboard callers

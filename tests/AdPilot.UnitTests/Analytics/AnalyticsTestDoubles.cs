@@ -18,18 +18,26 @@ public sealed class FakeAnalyticsStore : IAnalyticsStore
     public List<CampaignStoreRow> Campaigns { get; } = [];
     public Dictionary<Guid, List<DailyStoreRow>> CampaignDays { get; } = [];
     public int OverviewCalls { get; private set; }
+
+    /// <summary>Optional hook inside overview compute (cancellation tests).</summary>
+    public Func<CancellationToken, Task>? OnOverviewCompute { get; set; }
     public int TrendCalls { get; private set; }
 
     public Task<OrgAnalyticsInfo> GetOrgInfoAsync(CancellationToken ct) =>
         Task.FromResult(OrgInfo);
 
-    public Task<OverviewStoreData> GetOverviewAsync(
+    public async Task<OverviewStoreData> GetOverviewAsync(
         DateRange range, DateRange previous, CancellationToken ct)
     {
         OverviewCalls++;
-        return Task.FromResult(new OverviewStoreData(
+        if (OnOverviewCompute is not null)
+        {
+            await OnOverviewCompute(ct);
+        }
+
+        return new OverviewStoreData(
             AccountChannels.ToList(),
-            GroupByChannel(range), GroupByChannel(previous)));
+            GroupByChannel(range), GroupByChannel(previous));
     }
 
     public Task<IReadOnlyList<TrendStoreRow>> GetTrendAsync(

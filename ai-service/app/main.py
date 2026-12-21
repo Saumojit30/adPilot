@@ -1,4 +1,4 @@
-"""FastAPI app: POST /generate + GET /health/live (T13 design §1).
+"""FastAPI app: POST /generate (T13) + internal simulator math (T16).
 
 Failed generation is a 200 domain outcome; transport/shape errors
 are 4xx problem-shaped JSON. The report token and LLM key are never
@@ -7,6 +7,7 @@ logged, echoed, or stored.
 
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import re
@@ -23,6 +24,13 @@ from .config import Settings
 from .generator import GenerateRequest, ReportGenerator
 from .llm import LlmClient, build_llm_client
 from .mcp_client import McpClientFactory, SdkMcpClientFactory
+from .simulator import (
+    FitRequest,
+    ProjectRequest,
+    SimulatorError,
+    fit_curves,
+    project,
+)
 
 logger = logging.getLogger("adpilot.ai")
 
@@ -136,6 +144,87 @@ def create_app(
             )
         )
         return result.as_dict()
+
+
+    def _require_service_token(request: Request) -> JSONResponse | None:
+        # T16 design §9: dedicated service token, constant-time
+        # compare, never logged/echoed. User JWT / report token are
+        # not accepted here. Unconfigured token fails closed.
+        supplied = request.headers.get("x-adpilot-service-token", "")
+        if not settings.service_token or not hmac.compare_digest(
+            supplied, settings.service_token
+        ):
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "type": "about:blank",
+                    "title": "Unauthorized",
+                    "status": 401,
+                    "code": "simulation.unauthorized",
+                },
+            )
+        content_length = request.headers.get("content-length")
+        if content_length and int(content_length) > 262_144:
+            return JSONResponse(
+                status_code=413,
+                content={
+                    "type": "about:blank",
+                    "title": "Payload too large",
+                    "status": 413,
+                    "code": "simulation.payload_too_large",
+                },
+            )
+        return None
+
+    @app.post("/internal/simulations/fit")
+    async def simulator_fit(body: FitRequest, request: Request):
+        denied = _require_service_token(request)
+        if denied is not None:
+            return denied
+        try:
+            return fit_curves(body)
+        except SimulatorError as exc:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "type": "about:blank",
+                    "title": "Simulator error",
+                    "status": 400,
+                    "code": exc.code,
+                    "detail": exc.message,
+                },
+            )
+
+    @app.post("/internal/simulations/project")
+    async def simulator_project(body: ProjectRequest, request: Request):
+        denied = _require_service_token(request)
+        if denied is not None:
+            return denied
+        try:
+            return project(body)
+        except SimulatorError as exc:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "type": "about:blank",
+                    "title": "Simulator error",
+                    "status": 400,
+                    "code": exc.code,
+                    "detail": exc.message,
+                },
+            )
+
+
+    @app.middleware("http")
+    async def _simulator_auth_first(request: Request, call_next):
+        # Auth before body validation on internal simulator paths:
+        # a missing/wrong service token is 401 even for a bad body,
+        # and no fitting/projection runs (T16 spec).
+        if request.url.path.startswith("/internal/simulations/"):
+            denied = _require_service_token(request)
+            if denied is not None:
+                return denied
+        return await call_next(request)
 
     return app
 

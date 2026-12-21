@@ -163,6 +163,30 @@ public static class TenantRlsSql
         END;
         """;
 
+    /// <summary>
+    /// ALTER POLICY adding FILTER + BLOCK predicates for one org-only
+    /// tenant table created by a later migration (T16
+    /// BudgetSimulationScenario): the table does not exist when
+    /// InitialCreate creates the policy on a fresh database, and an
+    /// existing database's policy does not gain predicates by itself.
+    /// </summary>
+    public static string AddTablePredicatesSql(string table) =>
+        $"""
+        ALTER SECURITY POLICY Security.TenantPolicy
+            ADD FILTER PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[{table}],
+            ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[{table}] AFTER INSERT,
+            ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[{table}] AFTER UPDATE;
+        """;
+
+    /// <summary>Reverse of <see cref="AddTablePredicatesSql"/> for Down.</summary>
+    public static string DropTablePredicatesSql(string table) =>
+        $"""
+        ALTER SECURITY POLICY Security.TenantPolicy
+            DROP FILTER PREDICATE ON dbo.[{table}],
+            DROP BLOCK PREDICATE ON dbo.[{table}] AFTER INSERT,
+            DROP BLOCK PREDICATE ON dbo.[{table}] AFTER UPDATE;
+        """;
+
     public static string DropPolicySql =>
         "DROP SECURITY POLICY IF EXISTS Security.TenantPolicy;";
 

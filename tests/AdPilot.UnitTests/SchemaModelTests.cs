@@ -18,6 +18,7 @@ public sealed class SchemaModelTests
     private static readonly string[] ExpectedTenantTables =
     [
         "AdAccount", "Anomaly", "AuditLog", "BudgetChannelLimit", "BudgetPlan",
+        "BudgetSimulationScenario",
         "Campaign", "DailyCampaignMetric", "Invitation", "RawIngestion",
         "Recommendation", "Report", "ReportToolCall", "SyncRun",
     ];
@@ -43,7 +44,8 @@ public sealed class SchemaModelTests
             new[]
             {
                 "AdAccount", "Anomaly", "AppUser", "AuditLog", "BudgetChannelLimit",
-                "BudgetPlan", "Campaign", "DailyCampaignMetric", "Invitation",
+                "BudgetPlan", "BudgetSimulationScenario", "Campaign",
+                "DailyCampaignMetric", "Invitation",
                 "InvitationTokenIndex", "Membership", "Organization", "RawIngestion",
                 "Recommendation",
                 "RefreshToken", "Report", "ReportToolCall", "SyncRun",
@@ -58,14 +60,15 @@ public sealed class SchemaModelTests
     }
 
     [Fact]
-    public void Protected_tables_are_13_org_only_plus_membership_dual()
+    public void Protected_tables_are_14_org_only_plus_membership_dual()
     {
         // ADR-009: Membership is RLS-protected with a dual predicate, so
-        // discovery yields 13 org-only tables + 1 bridge table = 14.
+        // discovery yields 14 org-only tables + 1 bridge table = 15
+        // (T16 adds BudgetSimulationScenario).
         var tables = TenantRlsSql.RlsTables(BuildModel());
         Assert.Equal(ExpectedTenantTables, tables.TenantTables);
         Assert.Equal(new[] { "Membership" }, tables.BridgeTables);
-        Assert.Equal(14, tables.ProtectedCount);
+        Assert.Equal(15, tables.ProtectedCount);
     }
 
     [Fact]
@@ -101,9 +104,9 @@ public sealed class SchemaModelTests
         }
 
         Assert.Contains("WITH (STATE = ON)", sql);
-        // 14 protected tables x (1 FILTER + 2 BLOCK).
-        Assert.Equal(14, CountOccurrences(sql, "ADD FILTER PREDICATE"));
-        Assert.Equal(28, CountOccurrences(sql, "ADD BLOCK PREDICATE"));
+        // 15 protected tables x (1 FILTER + 2 BLOCK).
+        Assert.Equal(15, CountOccurrences(sql, "ADD FILTER PREDICATE"));
+        Assert.Equal(30, CountOccurrences(sql, "ADD BLOCK PREDICATE"));
     }
 
     [Fact]

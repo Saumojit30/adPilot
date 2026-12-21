@@ -61,6 +61,8 @@ public sealed class AdPilotDbContext : DbContext
     public DbSet<Recommendation> Recommendations => Set<Recommendation>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<ReportToolCall> ReportToolCalls => Set<ReportToolCall>();
+    public DbSet<BudgetSimulationScenario> BudgetSimulationScenarios =>
+        Set<BudgetSimulationScenario>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {

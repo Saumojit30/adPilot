@@ -194,3 +194,53 @@ test('seeded report generation completes with citations', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Citations' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Export .md' })).toBeVisible()
 })
+
+// T16: seeded login -> Budget simulator -> sliders render with
+// confidence badges -> Apply optimal split -> projected revenue
+// and warnings visible. Baseline needs the Worker sync to have
+// materialized seeded metrics, so poll for the optimal button.
+test('seeded budget simulator optimal split', async ({ page }) => {
+  test.setTimeout(240_000)
+  await page.goto('/login')
+  await page.fill('#email', SEEDED_EMAIL)
+  await page.fill('#password', SEEDED_PASSWORD)
+  await page.click('button[type=submit]')
+  await expect(page.getByText('Workspace ready')).toBeVisible()
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Budget simulator', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: 'Budget simulator' }),
+  ).toBeVisible()
+
+  const optimal = page.getByTestId('apply-optimal')
+  await expect
+    .poll(
+      async () => {
+        if (await optimal.isVisible().catch(() => false)) return 'ready'
+        await page.reload()
+        return 'waiting'
+      },
+      { timeout: 180_000, intervals: [10_000] },
+    )
+    .toBe('ready')
+
+  await expect(page.getByTestId('slider-google')).toBeVisible()
+  await expect(page.getByTestId('slider-meta')).toBeVisible()
+  await expect(page.getByText(/confidence/).first()).toBeVisible()
+
+  await optimal.click()
+  await expect(page.getByText('Projected daily revenue')).toBeVisible()
+  await expect
+    .poll(
+      async () =>
+        (await page.locator('.kpi .value').nth(1).textContent())?.trim() ??
+        '',
+      { timeout: 30_000, intervals: [1_000] },
+    )
+    .not.toBe('—')
+  // Warnings/confidence always accompany a projection.
+  await expect(page.getByText(/diminishing returns|confidence/).first()).toBeVisible()
+})

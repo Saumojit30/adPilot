@@ -67,6 +67,11 @@ const routes: RouteRecordRaw[] = [
         meta: { access: 'auth-org' },
       },
       {
+        path: 'simulator',
+        component: () => import('../views/SimulatorView.vue'),
+        meta: { access: 'auth-org' },
+      },
+      {
         path: 'ad-accounts',
         component: () => import('../views/AdAccountsView.vue'),
         meta: { access: 'auth-org' },

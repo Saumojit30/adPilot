@@ -16,6 +16,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Campaigns', to: '/campaigns', permission: 'analytics.read', task: 'T9' },
   { label: 'Alerts', to: '/alerts', permission: 'anomalies.read', task: 'T11' },
   { label: 'Reports', to: '/reports', permission: 'reports.read', task: 'T14' },
+  { label: 'Budget simulator', to: '/simulator', permission: 'simulations.read', task: 'T16' },
   { label: 'Ad accounts', to: '/ad-accounts', permission: 'adaccounts.read', task: 'T9' },
   { label: 'Members', to: '/members', permission: 'invitations.manage', task: 'later' },
   { label: 'Audit log', to: '/audit', permission: 'audit.read', task: 'later' },

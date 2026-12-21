@@ -101,3 +101,18 @@ public enum ReportStatus
     Completed,
     Failed,
 }
+
+/// <summary>Saved budget-simulation scenario decision state (T16, FR-7.3).</summary>
+public enum BudgetSimulationScenarioStatus
+{
+    Saved,
+    Accepted,
+    Rejected,
+}
+
+/// <summary>How a saved scenario's allocations were produced (T16).</summary>
+public enum BudgetSimulationMode
+{
+    Custom,
+    Optimize,
+}

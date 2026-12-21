@@ -50,6 +50,13 @@ public static class AuditActions
     public const string AnomalyAcknowledged = "anomaly.acknowledged";
     public const string AnomalySnoozed = "anomaly.snoozed";
     public const string AnomalyDismissed = "anomaly.dismissed";
+
+    // T16 saved-scenario lifecycle: actor is the caller; detail
+    // carries ids/window/total/mode/status only, never allocations
+    // or projected figures. Baseline/project write no audit rows.
+    public const string SimulationScenarioSaved = "simulation.scenario_saved";
+    public const string SimulationScenarioAccepted = "simulation.scenario_accepted";
+    public const string SimulationScenarioRejected = "simulation.scenario_rejected";
 }
 
 /// <summary>Per-request facts an audit row carries (correlation id, IP).</summary>

@@ -138,6 +138,8 @@ jobs:
       ADPILOT_CREDENTIAL_ENCRYPTION_KEY: "Y2ktb25seS1jcmVkZW50aWFsLWtleS0zMi1ieXRlcyE="
       # T12: CI-only MCP report-token signing key for the smoke step.
       ADPILOT_MCP_SIGNING_KEY: "ci-only-mcp-signing-key-at-least-32-chars"
+      # T16: CI-only simulator service token (Api <-> ai-service).
+      ADPILOT_AI_SERVICE_TOKEN: "ci-only-ai-service-token-at-least-32-chars"
     steps:
       - uses: actions/checkout@v4
 
@@ -224,6 +226,14 @@ jobs:
       - name: Report smoke (queue to cited Completed, T14)
         if: ${{ !cancelled() }}
         run: python3 deploy/ci/report-smoke.py
+
+      # T16: simulator flow over the real chain (baseline ->
+      # optimize -> save/accept scenario -> token gate). Guarded
+      # !cancelled so its verdict is independently readable while
+      # the KPI Playwright test is known-red/parked.
+      - name: Simulator smoke (baseline to accepted scenario, T16)
+        if: ${{ !cancelled() }}
+        run: python3 deploy/ci/simulator-smoke.py
 
       - name: Set up Node 22 (Playwright)
         uses: actions/setup-node@v4

@@ -309,3 +309,120 @@ export interface ReportToolCallDto {
   latencyMs: number
   outcome: string
 }
+
+// --- Budget simulator (T16 endpoints) ------------------------------
+// Money/ratios are decimal strings; confidence and warnings are
+// always present on projections (design §5). Slider state is
+// integer cents derived by string parsing (lib/simulator.ts).
+
+export interface SimulationModelSummaryDto {
+  modelType: string
+  exponent: DecimalString | null
+  r2: DecimalString | null
+  usableDays: number
+  excludedDays: number
+}
+
+export interface BaselineChannelDto {
+  channel: string
+  currentDailySpend: DecimalString
+  currentDailyRevenue: DecimalString
+  currentDailyConversions: DecimalString
+  currentRoas: DecimalString | null
+  recommendedMinDailySpend: DecimalString
+  recommendedMaxDailySpend: DecimalString
+  hardMaxDailySpend: DecimalString
+  historicalMaxDailySpend: DecimalString
+  dataDays: number
+  nonZeroSpendDays: number
+  coverage: DecimalString
+  confidence: string
+  model: SimulationModelSummaryDto
+  warnings: string[]
+}
+
+export interface SimulationBaselineDto {
+  windowDays: number
+  from: string
+  to: string
+  currency: string
+  asOfUtc: string
+  lastSyncUtc: string | null
+  isStale: boolean
+  modelVersion: string
+  totalDailyBudget: DecimalString
+  channels: BaselineChannelDto[]
+  warnings: string[]
+}
+
+export interface SimulationTotalsDto {
+  dailySpend: DecimalString
+  dailyRevenue: DecimalString
+  dailyConversions: DecimalString
+  blendedRoas: DecimalString | null
+}
+
+export interface ProjectedTotalsDto extends SimulationTotalsDto {
+  impactLowDailyRevenue: DecimalString
+  impactHighDailyRevenue: DecimalString
+}
+
+export interface SimulationDeltaDto {
+  dailyRevenue: DecimalString
+  dailyRevenuePct: DecimalString | null
+  blendedRoas: DecimalString | null
+}
+
+export interface ProjectChannelDto {
+  channel: string
+  dailySpend: DecimalString
+  projectedRevenue: DecimalString
+  projectedConversions: DecimalString
+  marginalRoas: DecimalString | null
+  confidence: string
+  reasons: string[]
+  warnings: string[]
+}
+
+export interface SimulationProjectDto {
+  windowDays: number
+  from: string
+  to: string
+  currency: string
+  modelVersion: string
+  mode: string
+  totalDailyBudget: DecimalString
+  baseline: SimulationTotalsDto
+  projected: ProjectedTotalsDto
+  delta: SimulationDeltaDto
+  channels: ProjectChannelDto[]
+  warnings: string[]
+}
+
+export type ScenarioStatus = 'Saved' | 'Accepted' | 'Rejected'
+
+export interface ScenarioListItemDto {
+  id: string
+  name: string
+  status: ScenarioStatus | string
+  mode: string
+  windowDays: number
+  from: string
+  to: string
+  currency: string
+  totalDailyBudget: DecimalString
+  createdBy: string
+  createdByName: string
+  createdUtc: string
+  decidedBy: string | null
+  decidedUtc: string | null
+}
+
+export interface ScenarioDetailDto extends ScenarioListItemDto {
+  modelVersion: string
+  allocations: Array<{ channel: string; dailySpend: DecimalString }>
+  baseline: unknown
+  projected: unknown
+  warnings: string[]
+  decidedByName: string | null
+}

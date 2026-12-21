@@ -1,4 +1,5 @@
 using AdPilot.Application.Analytics;
+using AdPilot.Application.Simulations;
 using AdPilot.Application.Ingestion;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -30,7 +31,7 @@ public sealed class RedisAnalyticsCache(
     IConfiguration configuration,
     AnalyticsCacheOptions options,
     ILogger<RedisAnalyticsCache> logger)
-    : IAnalyticsCache, IAnalyticsCacheInvalidator
+    : IAnalyticsCache, IAnalyticsCacheInvalidator, ISimulationCache
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan ConnectCooldown = TimeSpan.FromSeconds(5);
@@ -94,6 +95,60 @@ public sealed class RedisAnalyticsCache(
             logger.LogWarning(
                 ex, "Analytics cache write failed for {Endpoint}; continuing.",
                 endpoint);
+        }
+    }
+
+
+    // T16 simulator curve cache (design §6): same Redis, same per-org
+    // generation as analytics, so the existing sync invalidation hook
+    // orphans simulator curves with aggregates. Key carries the org
+    // id first-class; fail-open exactly like analytics reads.
+    async Task<AnalyticsCacheEntry> ISimulationCache.GetAsync(
+        Guid organizationId, int days, string canonical, CancellationToken ct)
+    {
+        try
+        {
+            var db = await DatabaseAsync();
+            if (db is null)
+            {
+                return new AnalyticsCacheEntry(null, 0);
+            }
+
+            var generation = await GenerationAsync(db, organizationId);
+            var value = await db.StringGetAsync(SimulationCacheKey.Build(
+                organizationId, generation, days, canonical));
+            return new AnalyticsCacheEntry(
+                value.IsNull ? null : value.ToString(), generation);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex, "Simulator cache read failed; refitting.");
+            return new AnalyticsCacheEntry(null, 0);
+        }
+    }
+
+    async Task ISimulationCache.SetAsync(
+        Guid organizationId, long generation, int days, string canonical,
+        string value, CancellationToken ct)
+    {
+        try
+        {
+            var db = await DatabaseAsync();
+            if (db is null)
+            {
+                return;
+            }
+
+            await db.StringSetAsync(
+                SimulationCacheKey.Build(
+                    organizationId, generation, days, canonical),
+                value, options.Ttl);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex, "Simulator cache write failed; continuing.");
         }
     }
 

@@ -630,8 +630,16 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
             migrationBuilder.Sql(TenantRlsSql.CreateSchemaSql);
             migrationBuilder.Sql(TenantRlsSql.CreatePredicateFunctionSql);
             migrationBuilder.Sql(TenantRlsSql.CreateMembershipPredicateFunctionSql);
-            migrationBuilder.Sql(
-                TenantRlsSql.CreatePolicySql(TenantRlsSql.RlsTablesFromModel()));
+            // T16: BudgetSimulationScenario is created by a later
+            // migration, so it cannot be in this policy on a fresh
+            // database; its migration ALTERs the policy to add its
+            // predicates (15 FILTER / 30 BLOCK from then on).
+            var initialTables = TenantRlsSql.RlsTablesFromModel();
+            migrationBuilder.Sql(TenantRlsSql.CreatePolicySql(new RlsTableSet(
+                initialTables.TenantTables
+                    .Where(table => table != "BudgetSimulationScenario")
+                    .ToList(),
+                initialTables.BridgeTables)));
             migrationBuilder.Sql(TenantRlsSql.AuditLogGrantSql);
         }
 

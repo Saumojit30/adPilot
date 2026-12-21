@@ -35,6 +35,10 @@ public static class Permissions
     // roles (design §5, decision 2).
     public const string ReportsRead = "reports.read";
     public const string ReportsGenerate = "reports.generate";
+    // T16: simulations.read Viewer+ (baseline + what-if project),
+    // simulations.save Analyst+ (save/accept/reject scenarios).
+    public const string SimulationsRead = "simulations.read";
+    public const string SimulationsSave = "simulations.save";
 
     /// <summary>Every permission, for policy registration and matrix tests.</summary>
     public static readonly IReadOnlyList<string> All =
@@ -54,6 +58,8 @@ public static class Permissions
         RecommendationsRead,
         ReportsRead,
         ReportsGenerate,
+        SimulationsRead,
+        SimulationsSave,
     ];
 
     private static readonly IReadOnlyDictionary<Role, string[]> Map =
@@ -63,12 +69,13 @@ public static class Permissions
             // (catalogue V/A) — first Analyst != Viewer split.
             [Role.Viewer] =
                 [AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead, AnomaliesRead,
-                 ReportsRead],
+                 ReportsRead, SimulationsRead],
             [Role.Analyst] =
             [
                 AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead,
                 AnomaliesRead, AnomaliesWrite, RecommendationsRead,
-                ReportsRead, ReportsGenerate,
+                ReportsRead, ReportsGenerate, SimulationsRead,
+                SimulationsSave,
             ],
             // T5: adaccounts.write Admin+ (FR-2.1/US-2; Analyst 403).
             // T6: adaccounts.sync Admin+ (catalogue role D, decision 3).
@@ -79,7 +86,8 @@ public static class Permissions
                 OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
                 AnomaliesRead, AnomaliesWrite, RecommendationsRead,
-                ReportsRead, ReportsGenerate,
+                ReportsRead, ReportsGenerate, SimulationsRead,
+                SimulationsSave,
             ],
             [Role.Owner] =
             [
@@ -87,8 +95,8 @@ public static class Permissions
                 OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
                 AnomaliesRead, AnomaliesWrite, RecommendationsRead,
-                ReportsRead, ReportsGenerate,
-                MembersRoleChange, MembersRemove,
+                ReportsRead, ReportsGenerate, SimulationsRead,
+                SimulationsSave, MembersRoleChange, MembersRemove,
             ],
         };
 

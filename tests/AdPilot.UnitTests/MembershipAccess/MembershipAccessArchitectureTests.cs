@@ -77,6 +77,14 @@ public sealed class MembershipAccessArchitectureTests
     [InlineData(Role.Analyst, Permissions.ReportsGenerate, true)]
     [InlineData(Role.Admin, Permissions.ReportsGenerate, true)]
     [InlineData(Role.Owner, Permissions.ReportsGenerate, true)]
+    [InlineData(Role.Viewer, Permissions.SimulationsRead, true)]
+    [InlineData(Role.Analyst, Permissions.SimulationsRead, true)]
+    [InlineData(Role.Admin, Permissions.SimulationsRead, true)]
+    [InlineData(Role.Owner, Permissions.SimulationsRead, true)]
+    [InlineData(Role.Viewer, Permissions.SimulationsSave, false)]
+    [InlineData(Role.Analyst, Permissions.SimulationsSave, true)]
+    [InlineData(Role.Admin, Permissions.SimulationsSave, true)]
+    [InlineData(Role.Owner, Permissions.SimulationsSave, true)]
     public void Permission_matrix_cells(Role role, string permission, bool granted) =>
         Assert.Equal(granted, Permissions.IsGranted(role, permission));
 
@@ -85,8 +93,8 @@ public sealed class MembershipAccessArchitectureTests
     {
         Assert.False(Permissions.IsGranted(null, Permissions.AdAccountsRead));
         Assert.False(Permissions.IsGranted(Role.Owner, "no.such.permission"));
-        // 13 through T12 + reports.read/reports.generate (T14).
-        Assert.Equal(15, Permissions.All.Count);
+        // 15 through T14 + simulations.read/simulations.save (T16).
+        Assert.Equal(17, Permissions.All.Count);
     }
 
     [Fact]

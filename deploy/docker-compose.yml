@@ -51,6 +51,12 @@ services:
       Auth__SigningKey: "${ADPILOT_AUTH_SIGNING_KEY:-}"
       ADPILOT_CREDENTIAL_ENCRYPTION_KEY: "${ADPILOT_CREDENTIAL_ENCRYPTION_KEY:-}"
       Seed__Enabled: "${ADPILOT_SEED_ENABLED:-false}"
+      # T16 budget simulator: Api calls ai-service math endpoints
+      # with the shared service token (Api <-> ai-service only;
+      # Worker/Mcp/web never hold it). The Api still never holds
+      # Mcp__SigningKey and never calls /generate.
+      AiService__BaseUrl: "http://ai-service:8000"
+      AiService__ServiceToken: "${ADPILOT_AI_SERVICE_TOKEN:-}"
     ports:
       - "5000:8080"
     depends_on:
@@ -117,6 +123,10 @@ services:
       LLM_API_KEY: "${ADPILOT_LLM_API_KEY:-}"
       LLM_MODEL: "${ADPILOT_LLM_MODEL:-}"
       LLM_BASE_URL: "${ADPILOT_LLM_BASE_URL:-https://api.openai.com/v1}"
+      # T16 simulator math endpoints require this token (shared
+      # Api <-> ai-service only). /generate stays report-token only.
+      AI_SERVICE_TOKEN: "${ADPILOT_AI_SERVICE_TOKEN:-}"
+      AI_SERVICE_ENVIRONMENT: "Development"
     # Published for local debugging only; in production the AI
     # service is reachable only from the Compose network.
     ports:

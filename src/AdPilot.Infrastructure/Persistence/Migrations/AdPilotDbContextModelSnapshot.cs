@@ -302,6 +302,110 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AdPilot.Domain.BudgetSimulationScenario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AllocationsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("BaselineJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength();
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DecidedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<string>("ModelVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProjectedJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("TotalDailyBudget")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("WarningsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("WindowDays")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("AK_BudgetSimulationScenario_OrganizationId_Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DecidedBy");
+
+                    b.HasIndex("OrganizationId", "CreatedUtc")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_BudgetSimulationScenario_Org_Created");
+
+                    b.HasIndex("OrganizationId", "Status")
+                        .HasDatabaseName("IX_BudgetSimulationScenario_Org_Status");
+
+                    b.ToTable("BudgetSimulationScenario", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BudgetSimulationScenario_DateRange", "[ToDate] >= [FromDate]");
+
+                            t.HasCheckConstraint("CK_BudgetSimulationScenario_Mode", "[Mode] IN ('Custom', 'Optimize')");
+
+                            t.HasCheckConstraint("CK_BudgetSimulationScenario_Status", "[Status] IN ('Saved', 'Accepted', 'Rejected')");
+
+                            t.HasCheckConstraint("CK_BudgetSimulationScenario_TotalDailyBudget", "[TotalDailyBudget] > 0");
+
+                            t.HasCheckConstraint("CK_BudgetSimulationScenario_WindowDays", "[WindowDays] IN (30, 60, 90)");
+                        });
+                });
+
             modelBuilder.Entity("AdPilot.Domain.Campaign", b =>
                 {
                     b.Property<Guid>("Id")
@@ -972,6 +1076,32 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("AdPilot.Domain.BudgetSimulationScenario", b =>
+                {
+                    b.HasOne("AdPilot.Domain.AppUser", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("AdPilot.Domain.AppUser", "Decider")
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("AdPilot.Domain.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Creator");
+
+                    b.Navigation("Decider");
 
                     b.Navigation("Organization");
                 });

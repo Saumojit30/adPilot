@@ -937,3 +937,97 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221155541_T16BudgetSimulator'
+)
+BEGIN
+    CREATE TABLE [BudgetSimulationScenario] (
+        [Id] uniqueidentifier NOT NULL,
+        [OrganizationId] uniqueidentifier NOT NULL,
+        [CreatedBy] uniqueidentifier NOT NULL,
+        [Name] nvarchar(120) NOT NULL,
+        [WindowDays] int NOT NULL,
+        [FromDate] date NOT NULL,
+        [ToDate] date NOT NULL,
+        [Currency] char(3) NOT NULL,
+        [TotalDailyBudget] decimal(18,4) NOT NULL,
+        [Mode] nvarchar(8) NOT NULL,
+        [ModelVersion] nvarchar(32) NOT NULL,
+        [AllocationsJson] nvarchar(max) NOT NULL,
+        [BaselineJson] nvarchar(max) NOT NULL,
+        [ProjectedJson] nvarchar(max) NOT NULL,
+        [WarningsJson] nvarchar(max) NOT NULL,
+        [Status] nvarchar(8) NOT NULL,
+        [DecidedBy] uniqueidentifier NULL,
+        [DecidedUtc] datetime2 NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_BudgetSimulationScenario] PRIMARY KEY ([Id]),
+        CONSTRAINT [AK_BudgetSimulationScenario_OrganizationId_Id] UNIQUE ([OrganizationId], [Id]),
+        CONSTRAINT [CK_BudgetSimulationScenario_DateRange] CHECK ([ToDate] >= [FromDate]),
+        CONSTRAINT [CK_BudgetSimulationScenario_Mode] CHECK ([Mode] IN ('Custom', 'Optimize')),
+        CONSTRAINT [CK_BudgetSimulationScenario_Status] CHECK ([Status] IN ('Saved', 'Accepted', 'Rejected')),
+        CONSTRAINT [CK_BudgetSimulationScenario_TotalDailyBudget] CHECK ([TotalDailyBudget] > 0),
+        CONSTRAINT [CK_BudgetSimulationScenario_WindowDays] CHECK ([WindowDays] IN (30, 60, 90)),
+        CONSTRAINT [FK_BudgetSimulationScenario_AppUser_CreatedBy] FOREIGN KEY ([CreatedBy]) REFERENCES [AppUser] ([Id]),
+        CONSTRAINT [FK_BudgetSimulationScenario_AppUser_DecidedBy] FOREIGN KEY ([DecidedBy]) REFERENCES [AppUser] ([Id]),
+        CONSTRAINT [FK_BudgetSimulationScenario_Organization_OrganizationId] FOREIGN KEY ([OrganizationId]) REFERENCES [Organization] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221155541_T16BudgetSimulator'
+)
+BEGIN
+    CREATE INDEX [IX_BudgetSimulationScenario_CreatedBy] ON [BudgetSimulationScenario] ([CreatedBy]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221155541_T16BudgetSimulator'
+)
+BEGIN
+    CREATE INDEX [IX_BudgetSimulationScenario_DecidedBy] ON [BudgetSimulationScenario] ([DecidedBy]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221155541_T16BudgetSimulator'
+)
+BEGIN
+    CREATE INDEX [IX_BudgetSimulationScenario_Org_Created] ON [BudgetSimulationScenario] ([OrganizationId], [CreatedUtc] DESC);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221155541_T16BudgetSimulator'
+)
+BEGIN
+    CREATE INDEX [IX_BudgetSimulationScenario_Org_Status] ON [BudgetSimulationScenario] ([OrganizationId], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221155541_T16BudgetSimulator'
+)
+BEGIN
+    ALTER SECURITY POLICY Security.TenantPolicy
+        ADD FILTER PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[BudgetSimulationScenario],
+        ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[BudgetSimulationScenario] AFTER INSERT,
+        ADD BLOCK PREDICATE Security.fn_TenantPredicate(OrganizationId) ON dbo.[BudgetSimulationScenario] AFTER UPDATE;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221155541_T16BudgetSimulator'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221155541_T16BudgetSimulator', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

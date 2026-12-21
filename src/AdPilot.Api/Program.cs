@@ -16,6 +16,7 @@ using AdPilot.Infrastructure.Identity;
 using AdPilot.Infrastructure.Ingestion;
 using AdPilot.Infrastructure.MembershipAccess;
 using AdPilot.Infrastructure.Reports;
+using AdPilot.Infrastructure.Simulations;
 using AdPilot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -55,6 +56,11 @@ builder.Services.AddAdPilotAnomalies(builder.Configuration);
 // calls the ai-service and never holds Mcp:SigningKey — the Worker
 // is the sole minter + sole ai-service client (design §1/§3).
 builder.Services.AddAdPilotReports(builder.Configuration);
+// T16 budget simulator: Api calls only the ai-service math endpoints
+// with a dedicated service token; it still never holds
+// Mcp:SigningKey and never calls /generate (design §9).
+builder.Services.AddAdPilotSimulations(
+    builder.Configuration, builder.Environment.IsDevelopment());
 // T5 connectors + credential encryption (fail-fast key outside
 // Development) and the production-guarded demo seeder.
 var credentialOptions = builder.Services.AddAdPilotConnectors(

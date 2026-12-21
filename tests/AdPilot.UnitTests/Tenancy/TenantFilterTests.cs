@@ -97,7 +97,7 @@ public sealed class TenantFilterTests : IDisposable
             .Where(t => typeof(ITenantOwned).IsAssignableFrom(t))
             .ToHashSet();
 
-        Assert.Equal(14, protectedTypes.Count);
+        Assert.Equal(15, protectedTypes.Count); // T16 added BudgetSimulationScenario
         Assert.Equal(protectedTypes, filtered);
     }
 

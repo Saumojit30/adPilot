@@ -318,3 +318,36 @@ public sealed class ReportToolCall : ITenantOwned
 
     public Report? Report { get; set; }
 }
+
+/// <summary>
+/// A saved budget-reallocation scenario (T16): immutable server-computed
+/// snapshot (allocations/baseline/projection/warnings as decimal-string
+/// JSON) plus an accept/reject decision. Accepting records a decision
+/// only — no budget is applied to any channel (FR-7.3).
+/// </summary>
+public sealed class BudgetSimulationScenario : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationId { get; set; }
+    public Guid CreatedBy { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int WindowDays { get; set; }
+    public DateOnly FromDate { get; set; }
+    public DateOnly ToDate { get; set; }
+    public string Currency { get; set; } = string.Empty;
+    public decimal TotalDailyBudget { get; set; }
+    public BudgetSimulationMode Mode { get; set; }
+    public string ModelVersion { get; set; } = string.Empty;
+    public string AllocationsJson { get; set; } = string.Empty;
+    public string BaselineJson { get; set; } = string.Empty;
+    public string ProjectedJson { get; set; } = string.Empty;
+    public string WarningsJson { get; set; } = string.Empty;
+    public BudgetSimulationScenarioStatus Status { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public DateTime? DecidedUtc { get; set; }
+    public DateTime CreatedUtc { get; set; }
+
+    public Organization? Organization { get; set; }
+    public AppUser? Creator { get; set; }
+    public AppUser? Decider { get; set; }
+}

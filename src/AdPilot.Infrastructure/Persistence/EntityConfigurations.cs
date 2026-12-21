@@ -595,3 +595,62 @@ public sealed class ReportToolCallConfiguration : IEntityTypeConfiguration<Repor
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public sealed class BudgetSimulationScenarioConfiguration
+    : IEntityTypeConfiguration<BudgetSimulationScenario>
+{
+    public void Configure(EntityTypeBuilder<BudgetSimulationScenario> builder)
+    {
+        builder.ToTable("BudgetSimulationScenario", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_BudgetSimulationScenario_Status",
+                ConfigurationHelpers.EnumCheckSql<
+                    BudgetSimulationScenarioStatus>("Status"));
+            table.HasCheckConstraint(
+                "CK_BudgetSimulationScenario_Mode",
+                ConfigurationHelpers.EnumCheckSql<BudgetSimulationMode>("Mode"));
+            table.HasCheckConstraint(
+                "CK_BudgetSimulationScenario_WindowDays",
+                "[WindowDays] IN (30, 60, 90)");
+            table.HasCheckConstraint(
+                "CK_BudgetSimulationScenario_TotalDailyBudget",
+                "[TotalDailyBudget] > 0");
+            table.HasCheckConstraint(
+                "CK_BudgetSimulationScenario_DateRange",
+                "[ToDate] >= [FromDate]");
+        });
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.HasAlternateKey(e => new { e.OrganizationId, e.Id })
+            .HasName("AK_BudgetSimulationScenario_OrganizationId_Id");
+        builder.Property(e => e.Name).HasMaxLength(120);
+        builder.Property(e => e.FromDate).HasColumnType("date");
+        builder.Property(e => e.ToDate).HasColumnType("date");
+        builder.Property(e => e.Currency).Currency();
+        builder.Property(e => e.TotalDailyBudget).Money();
+        builder.Property(e => e.Mode).EnumAsString();
+        builder.Property(e => e.ModelVersion).HasMaxLength(32);
+        builder.Property(e => e.AllocationsJson).HasColumnType("nvarchar(max)");
+        builder.Property(e => e.BaselineJson).HasColumnType("nvarchar(max)");
+        builder.Property(e => e.ProjectedJson).HasColumnType("nvarchar(max)");
+        builder.Property(e => e.WarningsJson).HasColumnType("nvarchar(max)");
+        builder.Property(e => e.Status).EnumAsString();
+        builder.Property(e => e.DecidedUtc).HasColumnType("datetime2");
+        builder.Property(e => e.CreatedUtc).HasColumnType("datetime2");
+        builder.HasIndex(e => new { e.OrganizationId, e.CreatedUtc })
+            .IsDescending(false, true)
+            .HasDatabaseName("IX_BudgetSimulationScenario_Org_Created");
+        builder.HasIndex(e => new { e.OrganizationId, e.Status })
+            .HasDatabaseName("IX_BudgetSimulationScenario_Org_Status");
+        builder.HasOne(e => e.Organization).WithMany()
+            .HasForeignKey(e => e.OrganizationId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(e => e.Creator).WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne(e => e.Decider).WithMany()
+            .HasForeignKey(e => e.DecidedBy)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}

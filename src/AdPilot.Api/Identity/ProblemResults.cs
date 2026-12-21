@@ -94,6 +94,7 @@ public static class ProblemResults
         "adaccount.already_connected" => "Ad account already connected",
         "adaccount.already_disconnected" => "Ad account already disconnected",
         "adaccount.connector_unavailable" => "Ad platform unavailable",
+        "anomaly.already_dismissed" => "Alert already dismissed",
         "validation.failed" => "Validation failed",
         "resource.not_found" => "Not found",
         _ => "Request failed",

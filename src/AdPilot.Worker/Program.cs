@@ -1,5 +1,6 @@
 using AdPilot.Application.Tenancy;
 using AdPilot.Infrastructure.Analytics;
+using AdPilot.Infrastructure.Anomalies;
 using AdPilot.Infrastructure.Connectors;
 using AdPilot.Infrastructure.Ingestion;
 using AdPilot.Infrastructure.MembershipAccess;
@@ -42,6 +43,8 @@ try
     builder.Services.AddAdPilotIngestion(builder.Configuration);
     // T7: sync success invalidates cached analytics aggregates.
     builder.Services.AddAdPilotAnalytics(builder.Configuration);
+    // T10: post-sync anomaly evaluation + hourly sweep in the tick.
+    builder.Services.AddAdPilotAnomalies(builder.Configuration);
     builder.Services.AddHostedService<SyncWorkerService>();
     var host = builder.Build();
     await host.RunAsync();

@@ -1,3 +1,4 @@
+using AdPilot.Application.Anomalies;
 using AdPilot.Application.MembershipAccess;
 using AdPilot.Application.Tenancy;
 using AdPilot.Domain;
@@ -15,13 +16,14 @@ namespace AdPilot.Application.Ingestion;
 
 public sealed record SyncTickReport(
     int Organizations, int Queued, int Succeeded, int Failed,
-    int Reclaimed, int RawPurged);
+    int Reclaimed, int RawPurged, int AnomaliesCreated = 0);
 
 public sealed class SyncScheduler(
     IServiceScopeFactory scopeFactory,
     ITenantScope tenantScope,
     SyncOptions options,
-    TimeProvider clock)
+    TimeProvider clock,
+    AnomalyOptions? anomalyOptions = null)
 {
     public async Task<SyncTickReport> RunTickAsync(CancellationToken ct)
     {
@@ -37,6 +39,7 @@ public sealed class SyncScheduler(
         var failed = 0;
         var reclaimed = 0;
         var purged = 0;
+        var anomaliesCreated = 0;
 
         foreach (var organizationId in organizationIds)
         {
@@ -106,6 +109,31 @@ public sealed class SyncScheduler(
 
                 purged += await store.PurgeRawAsync(
                     now.AddDays(-options.RawRetentionDays), ct);
+
+                // T10 safety-net sweep (design §4): re-evaluate the
+                // trailing days so a failed post-sync hook self-heals;
+                // dedupe makes overlap idempotent. Isolated: a sweep
+                // failure never fails the sync tick for other orgs.
+                var anomaly = anomalyOptions ?? new AnomalyOptions();
+                if (anomaly.Enabled)
+                {
+                    try
+                    {
+                        var evaluator = services
+                            .GetRequiredService<IAnomalyEvaluator>();
+                        var report = await evaluator.SweepOrganizationAsync(
+                            anomaly.SweepDays, ct);
+                        anomaliesCreated += report.Created;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception)
+                    {
+                        failed++;
+                    }
+                }
             }
             catch (OperationCanceledException)
             {
@@ -120,7 +148,7 @@ public sealed class SyncScheduler(
 
         return new SyncTickReport(
             organizationIds.Count, queued, succeeded, failed,
-            reclaimed, purged);
+            reclaimed, purged, anomaliesCreated);
     }
 
     /// <summary>

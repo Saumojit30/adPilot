@@ -405,6 +405,14 @@ public sealed class AnomalyConfiguration : IEntityTypeConfiguration<Anomaly>
         builder.Property(e => e.Status).EnumAsString();
         builder.Property(e => e.Explanation).HasMaxLength(1000);
         builder.Property(e => e.ResolvedUtc).HasColumnType("datetime2");
+        builder.Property(e => e.SnoozedUntilUtc).HasColumnType("datetime2");
+        // T10 dedupe key (design §5): one alert per campaign metric-day.
+        builder.HasIndex(e => new
+            {
+                e.OrganizationId, e.CampaignId, e.MetricName, e.MetricDate,
+            })
+            .IsUnique()
+            .HasDatabaseName("UX_Anomaly_Dedupe");
         builder.HasIndex(e => new { e.OrganizationId, e.Status, e.MetricDate })
             .IsDescending(false, false, true)
             .HasDatabaseName("IX_Anomaly_Org_Status");

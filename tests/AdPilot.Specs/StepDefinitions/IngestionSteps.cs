@@ -219,6 +219,84 @@ public sealed class IngestionSteps : IDisposable
         }
     }
 
+    // T10 US-6 steps (same factory/host as the ingestion scenarios).
+    [Then("a High Spend alert exists with observed above expected")]
+    public async Task ThenHighSpendAlert()
+    {
+        var response = await SendAsync(
+            HttpMethod.Get, "/api/v1/anomalies?severity=High", _ownerToken);
+        AssertStatus(response, HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync());
+        var spend = json.RootElement.GetProperty("items").EnumerateArray()
+            .Single(i => i.GetProperty("metric").GetString() == "spend");
+        var observed = decimal.Parse(
+            spend.GetProperty("observed").GetString()!,
+            System.Globalization.CultureInfo.InvariantCulture);
+        var expected = decimal.Parse(
+            spend.GetProperty("expected").GetString()!,
+            System.Globalization.CultureInfo.InvariantCulture);
+        if (observed <= expected
+            || spend.GetProperty("explanation").GetString() is not { Length: > 0 })
+        {
+            throw new InvalidOperationException(
+                $"Expected observed > expected with explanation, got {observed}/{expected}.");
+        }
+    }
+
+    [Then("Org C has no alerts")]
+    public async Task ThenOrgCHasNoAlerts()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AdPilotDbContext>();
+        var tenantScope = scope.ServiceProvider
+            .GetRequiredService<ITenantScope>();
+        var orgC = await db.Organizations.AsNoTracking()
+            .SingleAsync(o => o.Name == "Org C");
+        using var orgScope = tenantScope.BeginOrganization(orgC.Id);
+        var count = await db.Anomalies.CountAsync();
+        if (count != 0)
+        {
+            throw new InvalidOperationException(
+                $"Org C noise/weekend controls must not alert, got {count}.");
+        }
+    }
+
+    [When("the owner dismisses the Spend alert")]
+    public async Task WhenOwnerDismissesSpendAlert()
+    {
+        var list = await SendAsync(
+            HttpMethod.Get, "/api/v1/anomalies", _ownerToken);
+        AssertStatus(list, HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(
+            await list.Content.ReadAsStringAsync());
+        var spend = json.RootElement.GetProperty("items").EnumerateArray()
+            .Single(i => i.GetProperty("metric").GetString() == "spend");
+        var id = spend.GetProperty("id").GetString();
+        var dismiss = await SendAsync(
+            HttpMethod.Post, $"/api/v1/anomalies/{id}/dismiss", _ownerToken);
+        AssertStatus(dismiss, HttpStatusCode.OK);
+    }
+
+    [When("the worker tick runs again")]
+    public async Task WhenTickRunsAgain() => await TickAsync();
+
+    [Then("the Spend alert is still Dismissed and no new Spend alert exists")]
+    public async Task ThenSpendAlertStillDismissed()
+    {
+        var spendAlerts = await InOrgAsync(_organizationId, async db =>
+            await db.Anomalies.AsNoTracking()
+                .Where(a => a.MetricName == MetricName.Spend)
+                .ToListAsync());
+        if (spendAlerts.Count != 1
+            || spendAlerts[0].Status != AnomalyStatus.Dismissed)
+        {
+            throw new InvalidOperationException(
+                $"Expected one Dismissed Spend alert, got {spendAlerts.Count} " +
+                $"({string.Join(",", spendAlerts.Select(a => a.Status))}).");
+        }
+    }
+
     private async Task TickAsync()
     {
         var scheduler = _factory.Services.GetRequiredService<SyncScheduler>();

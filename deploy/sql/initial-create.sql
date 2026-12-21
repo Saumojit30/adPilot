@@ -815,3 +815,40 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221024328_T10AnomalyDedupeSnooze'
+)
+BEGIN
+    DROP INDEX [IX_Anomaly_OrganizationId_CampaignId] ON [Anomaly];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221024328_T10AnomalyDedupeSnooze'
+)
+BEGIN
+    ALTER TABLE [Anomaly] ADD [SnoozedUntilUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221024328_T10AnomalyDedupeSnooze'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UX_Anomaly_Dedupe] ON [Anomaly] ([OrganizationId], [CampaignId], [MetricName], [MetricDate]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221024328_T10AnomalyDedupeSnooze'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221024328_T10AnomalyDedupeSnooze', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

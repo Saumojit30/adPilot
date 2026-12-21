@@ -212,7 +212,7 @@ public sealed class SchemaModelTests
         foreach (var unique in new[]
                  {
                      "UX_Metric_Natural", "UX_Campaign_External",
-                     "UX_AdAccount_External", "UX_Membership",
+                     "UX_AdAccount_External", "UX_Membership", "UX_Anomaly_Dedupe",
                  })
         {
             Assert.True(indexes.TryGetValue(unique, out var index), $"Missing {unique}");

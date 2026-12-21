@@ -25,6 +25,8 @@ public static class Permissions
     public const string MembersRemove = "members.remove";
     public const string AuditRead = "audit.read";
     public const string AnalyticsRead = "analytics.read";
+    public const string AnomaliesRead = "anomalies.read";
+    public const string AnomaliesWrite = "anomalies.write";
 
     /// <summary>Every permission, for policy registration and matrix tests.</summary>
     public static readonly IReadOnlyList<string> All =
@@ -39,13 +41,22 @@ public static class Permissions
         MembersRemove,
         AuditRead,
         AnalyticsRead,
+        AnomaliesRead,
+        AnomaliesWrite,
     ];
 
     private static readonly IReadOnlyDictionary<Role, string[]> Map =
         new Dictionary<Role, string[]>
         {
-            [Role.Viewer] = [AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead],
-            [Role.Analyst] = [AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead],
+            // T10: anomalies.read Viewer+, anomalies.write Analyst+
+            // (catalogue V/A) — first Analyst != Viewer split.
+            [Role.Viewer] =
+                [AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead, AnomaliesRead],
+            [Role.Analyst] =
+            [
+                AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead,
+                AnomaliesRead, AnomaliesWrite,
+            ],
             // T5: adaccounts.write Admin+ (FR-2.1/US-2; Analyst 403).
             // T6: adaccounts.sync Admin+ (catalogue role D, decision 3).
             // T7: analytics.read Viewer+ (catalogue role V, FR-4).
@@ -54,12 +65,14 @@ public static class Permissions
                 AdAccountsRead, AdAccountsWrite, AdAccountsSync,
                 OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
+                AnomaliesRead, AnomaliesWrite,
             ],
             [Role.Owner] =
             [
                 AdAccountsRead, AdAccountsWrite, AdAccountsSync,
                 OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
+                AnomaliesRead, AnomaliesWrite,
                 MembersRoleChange, MembersRemove,
             ],
         };

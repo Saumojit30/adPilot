@@ -8,6 +8,7 @@ using AdPilot.Application.Seed;
 using AdPilot.Application.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using AdPilot.Infrastructure.Analytics;
+using AdPilot.Infrastructure.Anomalies;
 using AdPilot.Infrastructure.Connectors;
 using AdPilot.Infrastructure.HealthChecks;
 using AdPilot.Infrastructure.Seed;
@@ -46,6 +47,9 @@ builder.Services.AddAdPilotIngestion(builder.Configuration);
 // T7 analytics API + Redis aggregate cache (fail-open); replaces
 // the T6 no-op sync-completion hook with cache invalidation.
 builder.Services.AddAdPilotAnalytics(builder.Configuration);
+// T10 anomaly detector + alerts API; composite sync hook (cache
+// invalidation then evaluation) replaces the cache-only hook.
+builder.Services.AddAdPilotAnomalies(builder.Configuration);
 // T5 connectors + credential encryption (fail-fast key outside
 // Development) and the production-guarded demo seeder.
 var credentialOptions = builder.Services.AddAdPilotConnectors(

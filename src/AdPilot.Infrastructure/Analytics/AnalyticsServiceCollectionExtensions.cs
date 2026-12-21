@@ -40,8 +40,10 @@ public static class AnalyticsServiceCollectionExtensions
         services.AddScoped<IAnalyticsStore, SqlAnalyticsStore>();
         services.AddScoped<AnalyticsService>();
         // Replace the T6 no-op hook regardless of registration order.
-        services.Replace(ServiceDescriptor.Singleton<
-            ISyncCompletionHook, CacheInvalidationSyncHook>());
+        // Concrete registration too: T10's composite hook wraps it.
+        services.AddSingleton<CacheInvalidationSyncHook>();
+        services.Replace(ServiceDescriptor.Singleton<ISyncCompletionHook>(
+            sp => sp.GetRequiredService<CacheInvalidationSyncHook>()));
         return services;
     }
 }

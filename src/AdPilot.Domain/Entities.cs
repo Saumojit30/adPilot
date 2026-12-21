@@ -220,6 +220,9 @@ public sealed class Anomaly : ITenantOwned
     public Guid? ResolvedBy { get; set; }
     public DateTime? ResolvedUtc { get; set; }
 
+    /// <summary>T10: snooze expiry; expired snoozes read as Open.</summary>
+    public DateTime? SnoozedUntilUtc { get; set; }
+
     public Campaign? Campaign { get; set; }
     public AppUser? Resolver { get; set; }
 }

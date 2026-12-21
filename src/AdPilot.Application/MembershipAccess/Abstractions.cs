@@ -33,6 +33,14 @@ public static class AuditActions
     public const string AdAccountSyncSucceeded = "adaccount.sync_succeeded";
     public const string AdAccountSyncFailed = "adaccount.sync_failed";
     public const string ReportToolCalled = "report.tool_called";
+
+    // T10 anomaly lifecycle (FR-5.2/5.3): detected/auto_resolved actor
+    // is system (null); acknowledged/snoozed/dismissed actor is caller.
+    public const string AnomalyDetected = "anomaly.detected";
+    public const string AnomalyAutoResolved = "anomaly.auto_resolved";
+    public const string AnomalyAcknowledged = "anomaly.acknowledged";
+    public const string AnomalySnoozed = "anomaly.snoozed";
+    public const string AnomalyDismissed = "anomaly.dismissed";
 }
 
 /// <summary>Per-request facts an audit row carries (correlation id, IP).</summary>

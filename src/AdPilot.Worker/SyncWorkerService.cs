@@ -31,9 +31,11 @@ public sealed class SyncWorkerService(
                 logger.LogInformation(
                     "Sync tick: orgs={Organizations} queued={Queued} " +
                     "succeeded={Succeeded} failed={Failed} " +
-                    "reclaimed={Reclaimed} rawPurged={RawPurged}.",
+                    "reclaimed={Reclaimed} rawPurged={RawPurged} " +
+                    "anomaliesCreated={AnomaliesCreated}.",
                     report.Organizations, report.Queued, report.Succeeded,
-                    report.Failed, report.Reclaimed, report.RawPurged);
+                    report.Failed, report.Reclaimed, report.RawPurged,
+                    report.AnomaliesCreated);
             }
             catch (OperationCanceledException)
                 when (stoppingToken.IsCancellationRequested)

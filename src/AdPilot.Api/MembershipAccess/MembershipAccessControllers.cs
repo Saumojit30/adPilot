@@ -14,7 +14,7 @@ namespace AdPilot.Api.MembershipAccess;
 // caller may hold a no-org token) with authorization inside the use
 // case (design §2). Tenant identity comes only from ITenantContext.
 
-internal static class AuditContextFactory
+public static class AuditContextFactory
 {
     public static RequestAuditContext From(HttpContext context) => new(
         context.Items.TryGetValue(CorrelationId.HeaderName, out var value)

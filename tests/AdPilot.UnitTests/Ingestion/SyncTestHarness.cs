@@ -150,7 +150,8 @@ public sealed class SyncTestHarness(SqliteSubstituteApiFactory factory)
         Guid orgId, Guid runId,
         IChannelConnectorFactory? connectors = null,
         TimeProvider? clock = null,
-        IFxRateProvider? fx = null)
+        IFxRateProvider? fx = null,
+        ISyncCompletionHook? hook = null)
     {
         using var scope = factory.Services.CreateScope();
         var tenantScope = scope.ServiceProvider
@@ -163,7 +164,7 @@ public sealed class SyncTestHarness(SqliteSubstituteApiFactory factory)
                 .GetRequiredService<IChannelConnectorFactory>(),
             scope.ServiceProvider.GetRequiredService<ICredentialProtector>(),
             fx ?? scope.ServiceProvider.GetRequiredService<IFxRateProvider>(),
-            new NoOpSyncCompletionHook(),
+            hook ?? new NoOpSyncCompletionHook(),
             new SyncOptions(),
             clock ?? TimeProvider.System);
         return await executor.ExecuteRunAsync(runId, Ct);

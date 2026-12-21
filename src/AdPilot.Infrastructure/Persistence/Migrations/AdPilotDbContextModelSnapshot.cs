@@ -128,6 +128,9 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                         .HasMaxLength(6)
                         .HasColumnType("nvarchar(6)");
 
+                    b.Property<DateTime?>("SnoozedUntilUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(12)
@@ -140,11 +143,13 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ResolvedBy");
 
-                    b.HasIndex("OrganizationId", "CampaignId");
-
                     b.HasIndex("OrganizationId", "Status", "MetricDate")
                         .IsDescending(false, false, true)
                         .HasDatabaseName("IX_Anomaly_Org_Status");
+
+                    b.HasIndex("OrganizationId", "CampaignId", "MetricName", "MetricDate")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Anomaly_Dedupe");
 
                     b.ToTable("Anomaly", null, t =>
                         {

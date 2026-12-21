@@ -1,7 +1,8 @@
 # T12 — MCP server: read-only tools, report-token validation
 
-Status: DRAFT 2026-12-21 — awaiting approval of the six
-design §10 decisions. Backlog task T12 in
+Status: APPROVED 2026-12-21 — all six design §10
+recommendations approved by the user; implementation in
+progress. Backlog task T12 in
 `docs/task-backlog.md` (depends on T7, T10; FR-6.1, FR-6.2;
 done when "SEC-1 to SEC-8 pass"). T0–T11 implemented;
 T4–T11 archiving remains out of scope. One change per task

@@ -230,7 +230,7 @@ is down; recorded, not silently assumed).
   non-zero spend in the envelope, Viewer-role token list
   omits `get_budget_recommendations`. CI-only until green.
 
-## 10. Decisions awaiting approval
+## 10. Decisions — RESOLVED 2026-12-21 (all recommendations approved)
 
 1. **Transport** — Streamable HTTP, stateless, `POST /mcp`
    (ADR-003) vs stateful sessions vs stdio. Stateless
@@ -285,6 +285,46 @@ is down; recorded, not silently assumed).
 
 ## 12. Verification record
 
-(to be filled at implementation: build/test counts,
-SEC-1–SEC-8 evidence local vs CI, deviations, unverified
-list. Archive only after CI green + user review.)
+Implemented 2026-12-21. Build 0 warnings / 0 errors
+(`-warnaserror`, full solution). UnitTests 390/390 (34 new
+MCP tests + 4 permission-matrix rows), Specs 26/26,
+IntegrationTests 1 passed / 49 skipped locally (Docker
+absent; includes new SEC-2 RLS test, CI-only).
+`openspec validate --all` green (see commit).
+
+SDK verification (design §11): ModelContextProtocol.
+AspNetCore 2.5.0 restored and probed; stateless is the
+default session mode, `ConfigureSessionOptions` runs per
+request in stateless mode and installs ListTools/CallTool
+handlers filtered by the token role, and an empty tool
+collection routes every call (incl. denied/unknown) to our
+dispatcher. Host tests over raw JSON-RPC prove: no token
+401, user-audience token 401 (SEC-6), Owner lists 4 /
+Viewer lists 3 (SEC-3), summary envelope spend, extra
+`organizationId` argument rejected through the transport
+(SEC-1), Viewer direct call denied (SEC-4). No design
+assumption broke; no stop-and-report needed.
+
+SEC evidence local: SEC-1/3/4/5/6/7/8 unit+host named
+tests, SEC-2 dispatcher-level with tenant-aware fake
+stores; SEC-2 RLS backstop + audit-row-in-Org-A as
+Testcontainers integration test (skipped locally, CI).
+Audit fail-closed, rate limit + 32/report cap, golden
+envelopes, sanitization, architecture scans with
+synthetic-violation proofs all covered locally.
+
+Deviations: (1) `AddAdPilotMcp` not registered in Api
+yet — no minting endpoint until T14, and eager fail-fast
+would break Api startup without an Mcp key; T14 registers
+it. (2) Anomalies registration gained
+`registerSyncHook: false` for Mcp (composite sync hook
+needs ingestion's ISyncStore, which Mcp must not pull in).
+(3) Token lifetime judged by injected TimeProvider via
+LifetimeValidator, not wall clock. (4) Host-test factory
+sets Mcp__SigningKey via environment because eager
+startup binding precedes WebApplicationFactory app-config.
+
+UNVERIFIED until CI: compose-smoke MCP step
+(deploy/ci/mcp-smoke.py), SEC-2 RLS integration test,
+real SQL Server audit write through the Mcp host.
+Archive only after CI green + user review.

@@ -1,17 +1,45 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { visibleNavItems } from '../lib/nav'
+import { useAlertsStore } from '../stores/alerts'
 import { useAuthStore } from '../stores/auth'
 import OrgSwitcher from './OrgSwitcher.vue'
 
 const auth = useAuthStore()
+const alerts = useAlertsStore()
 const route = useRoute()
 const router = useRouter()
 const navOpen = ref(false)
 
 // Permission-driven nav: hiding is UX only, never security (FR-1.5).
 const navItems = computed(() => visibleNavItems(auth.permissions))
+
+// Open-alert badge (T11 decision 1): refresh on mount, org switch
+// (cleared first — no cross-org count flash), and route change.
+// No polling; lifecycle actions refresh it from the alerts page.
+const openAlertCount = computed(() =>
+  auth.permissions.includes('anomalies.read') ? alerts.openCount : null,
+)
+onMounted(() => void alerts.refresh())
+watch(
+  () => auth.orgEpoch,
+  () => {
+    alerts.clear()
+    void alerts.refresh()
+  },
+)
+watch(
+  () => route.path,
+  () => void alerts.refresh(),
+)
+
+function navAriaLabel(item: { label: string; to: string }): string | undefined {
+  if (item.to === '/alerts' && openAlertCount.value) {
+    return `Alerts, ${openAlertCount.value} open`
+  }
+  return undefined
+}
 
 function toggleTheme() {
   const root = document.documentElement
@@ -45,8 +73,12 @@ async function logout() {
           :to="item.to"
           class="nav-item"
           :aria-current="route.path === item.to ? 'page' : undefined"
+          :aria-label="navAriaLabel(item)"
         >
-          {{ item.label }}
+          <span>{{ item.label }}</span>
+          <span v-if="item.to === '/alerts' && openAlertCount" class="nav-badge" aria-hidden="true">
+            {{ openAlertCount }}
+          </span>
         </RouterLink>
       </nav>
       <div class="sidebar-footer">
@@ -100,6 +132,10 @@ nav {
   gap: 4px;
 }
 .nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 9px 12px;
   border-radius: var(--radius);
   color: var(--text);
@@ -107,6 +143,14 @@ nav {
 }
 .nav-item:hover {
   background: var(--surface-2);
+}
+.nav-badge {
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-radius: 999px;
+  padding: 1px 8px;
 }
 .nav-item[aria-current='page'] {
   background: var(--surface-2);

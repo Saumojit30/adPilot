@@ -93,3 +93,54 @@ test('seeded dashboard KPIs and campaign drill-down', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Daily metrics' })).toBeVisible()
   await expect(page.locator('tbody tr').first()).toBeVisible()
 })
+
+// T11 (FR-5.2/5.3): seeded Org A alerts visible after sync ->
+// acknowledge -> row exits the Open filter and badge decrements.
+// Alerts materialize via Worker sync + post-sync evaluation, so poll
+// with reload like the KPI smoke; never assert absence early. The
+// ack mutates seeded state, so a retry may find one alert already
+// acknowledged — assertions are relative to the count first seen.
+test('seeded alerts visible and acknowledge flow', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.goto('/login')
+  await page.fill('#email', SEEDED_EMAIL)
+  await page.fill('#password', SEEDED_PASSWORD)
+  await page.click('button[type=submit]')
+  await expect(page.getByText('Workspace ready')).toBeVisible()
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: /Alerts/ })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Alerts' })).toBeVisible()
+
+  const rows = page.locator('tbody tr')
+  await expect
+    .poll(
+      async () => {
+        await page.reload()
+        return rows.count()
+      },
+      { timeout: 120_000, intervals: [5_000] },
+    )
+    .toBeGreaterThan(0)
+  // Org A seeded alerts: Google Brand Search spend + Meta Prospecting
+  // CTR, both High (the third seeded alert is Org B's).
+  await expect(page.locator('tbody')).toContainText('High')
+
+  const before = await rows.count()
+  const badge = page.locator('.nav-badge')
+  const badgeBefore = (await badge.count()) > 0 ? Number(await badge.textContent()) : 0
+
+  await rows
+    .first()
+    .getByRole('button', { name: /^Acknowledge/ })
+    .click()
+  await expect(page.getByText(/Alert acknowledged/)).toBeVisible()
+  await expect(rows).toHaveCount(before - 1)
+  if (badgeBefore > 1) {
+    await expect(badge).toHaveText(String(badgeBefore - 1))
+  } else {
+    await expect(badge).toHaveCount(0)
+  }
+})

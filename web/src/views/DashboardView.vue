@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import type { ChannelsDto, DecimalString, OverviewDto, TrendDto } from '../api/types'
+import AlertsSummaryCard from '../components/AlertsSummaryCard.vue'
 import DateRangePicker from '../components/DateRangePicker.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
@@ -137,6 +138,8 @@ function roas(value: DecimalString | number | null): string {
           null-title="No conversions in range"
         />
       </div>
+
+      <AlertsSummaryCard />
 
       <section class="card">
         <div class="trend-head">

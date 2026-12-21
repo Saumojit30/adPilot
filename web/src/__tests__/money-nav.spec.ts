@@ -17,15 +17,26 @@ describe('permission nav (hiding is UX, API enforces)', () => {
       'adaccounts.read',
       'organizations.current.read',
       'analytics.read',
+      'anomalies.read',
     ]).map((i) => i.label)
     expect(labels).toContain('Dashboard')
+    expect(labels).toContain('Alerts')
     expect(labels).not.toContain('Members')
     expect(labels).not.toContain('Audit log')
+  })
+
+  it('alerts nav gates on anomalies.read, not analytics.read (T11)', () => {
+    const analyticsOnly = visibleNavItems(['analytics.read']).map((i) => i.label)
+    expect(analyticsOnly).not.toContain('Alerts')
+    const anomaliesOnly = visibleNavItems(['anomalies.read']).map((i) => i.label)
+    expect(anomaliesOnly).toContain('Alerts')
+    expect(anomaliesOnly).not.toContain('Dashboard')
   })
 
   it('owner sees members and audit', () => {
     const labels = visibleNavItems([
       'analytics.read',
+      'anomalies.read',
       'adaccounts.read',
       'invitations.manage',
       'audit.read',

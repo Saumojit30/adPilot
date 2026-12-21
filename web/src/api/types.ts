@@ -222,3 +222,44 @@ export interface SyncRunDto {
   rowsUpserted: number
   error: string | null
 }
+
+// --- Anomaly alerts (T10 API, T11 screen) ---------------------------
+// Observed/expected/score are decimal strings (4dp from the API);
+// metric/channel are lowercase strings; status/severity are enum
+// names. Unknown values must render, not crash (forward-compatible).
+
+export type AnomalyStatus = 'Open' | 'Acknowledged' | 'Snoozed' | 'Dismissed'
+export type AnomalySeverity = 'Low' | 'Medium' | 'High'
+export type AnomalyMetric = 'spend' | 'ctr' | 'conversions'
+
+export interface AnomalyDto {
+  id: string
+  campaignId: string
+  campaignName: string
+  channel: string
+  metric: AnomalyMetric | string
+  metricDate: string
+  observed: DecimalString
+  expected: DecimalString
+  score: DecimalString
+  severity: AnomalySeverity | string
+  status: AnomalyStatus | string
+  explanation: string
+  snoozedUntilUtc: string | null
+  resolvedBy: string | null
+  resolvedUtc: string | null
+}
+
+export interface PagedResponse<T> {
+  items: T[]
+  page: number
+  pageSize: number
+  total: number
+}
+
+export interface OrganizationDto {
+  id: string
+  name: string
+  reportingCurrency: string
+  sensitivity: string
+}

@@ -145,3 +145,45 @@ export const CHANNEL_COLORS: Record<string, string> = {
 export function channelColor(channel: string): string {
   return CHANNEL_COLORS[channel.toLowerCase()] ?? '#8b5cf6'
 }
+
+/** Increment a digit string by one, string math only ("999" -> "1000"). */
+function incrementDigits(digits: string): string {
+  const chars = digits.split('')
+  for (let i = chars.length - 1; i >= 0; i--) {
+    if (chars[i] === '9') {
+      chars[i] = '0'
+    } else {
+      chars[i] = String.fromCharCode(chars[i]!.charCodeAt(0) + 1)
+      return chars.join('')
+    }
+  }
+  return `1${chars.join('')}`
+}
+
+/**
+ * CTR fraction as percent (T11 design §5): the API stores CTR as a
+ * fraction decimal string ("0.0240"); render "2.40%" by decimal-string
+ * point shift (x100) with half-up rounding to 2dp — never via float.
+ * Exact for the API's 4dp fractions; extra digits round by string math.
+ */
+export function formatRatioPercent(value: DecimalString | null | undefined): string {
+  if (value === null || value === undefined) return NULL_DISPLAY
+  const negative = value.startsWith('-')
+  const unsigned = negative ? value.slice(1) : value
+  const [intRaw = '0', fracRaw = ''] = unsigned.split('.')
+  const intPart = intRaw.replace(/^0+(?=\d)/, '')
+  // Shift the point two places right: integer part grows by the first
+  // two fraction digits (padded), the rest stays fractional.
+  const shiftedInt = `${intPart}${(fracRaw + '00').slice(0, 2)}`.replace(/^0+(?=\d)/, '')
+  const shiftedFrac = fracRaw.slice(2)
+  let whole = shiftedInt
+  let fraction = (shiftedFrac + '00').slice(0, 2)
+  // Half-up on the first dropped digit, with carry into the whole part.
+  if (shiftedFrac.length > 2 && shiftedFrac[2]! >= '5') {
+    const bumped = incrementDigits(`${whole}${fraction}`)
+    whole = bumped.slice(0, -2) || '0'
+    fraction = bumped.slice(-2)
+  }
+  const isZero = /^0+$/.test(whole) && fraction === '00'
+  return `${negative && !isZero ? '-' : ''}${groupInteger(whole)}.${fraction}%`
+}

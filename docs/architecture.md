@@ -179,7 +179,7 @@ Each record states the context, the decision and what it costs, so you can defen
 
 - Decision: rolling median and median absolute deviation per campaign and metric, with severity bands.
 
-- Consequences: explainable and testable with synthetic data; it ignores weekly seasonality at first, so v1 compares against the same weekday when 4 weeks of history exist.
+- Consequences: explainable and testable with synthetic data; it ignores weekly seasonality at first, so v1 compares against the same weekday when 4 weeks of history exist. (T10 recorded deferral: same-weekday baselines deferred — 4 samples is a noisy median, and directional rules + relative gates already absorb the -20% weekend dip, proven by the seeded acceptance; revisit if false alerts appear. US-6's "14-day average" is colloquial story text; the implemented baseline is the median per this ADR and the API example.)
 
 ### ADR-008 Replaceable edges: connectors and LLM
 

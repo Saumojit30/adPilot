@@ -58,7 +58,7 @@ Each task is small enough for one Antigravity session and ends with tests you ca
 | T7 | Analytics API with Redis cache | T6 | FR-4.1 to 4.4 | 0.75 | Insight | Totals match raw sums; cache invalidated after sync |
 | T8 | Vue shell: login, org switch, guards, API client | T4 | FR-1.4 | 0.5 | Insight | Login and switching work against the real API |
 | T9 | Vue dashboard pages | T7, T8 | FR-4.1 to 4.4 | 0.75 | Insight | US-4 and US-5 scenarios pass |
-| T10 | Anomaly detector and alerts API | T6 | FR-5.1 to 5.3 | 0.75 | Insight | Seeded anomalies found, no false alerts on weekends |
+| T10 | Anomaly detector and alerts API | T6 | FR-5.1 to 5.3 | 0.75 | Insight | Seeded anomalies found, no false alerts on weekends | — implemented 2026-12-21 (OpenSpec t10-anomaly-alerts), locally verified, CI pending |
 | T11 | Vue alerts screen | T10, T8 | FR-5.2, 5.3 | 0.5 | Insight | Acknowledge, snooze, dismiss work |
 | T12 | MCP server: tools, token validation, tests | T7, T10 | FR-6.1, 6.2 | 1.0 | Insight | SEC-1 to SEC-8 pass |
 | T13 | AI service: MCP client, LLM adapter, validator | T12 | FR-6.3, 6.4 | 1.0 | Insight | SEC-9 to SEC-12 pass with the fake LLM |

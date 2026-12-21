@@ -1,7 +1,8 @@
 # T10 — Anomaly detector and alerts API
 
-Status: PROPOSAL — awaiting user approval of the open decisions
-below. Planning only; no code written. Backlog task T10 in
+Status: APPROVED 2026-12-21 — all seven open decisions RESOLVED
+as recommended (user: "Approve recommendations, implement T10").
+Implemented under this change; archive after CI green + review. Backlog task T10 in
 `docs/task-backlog.md` (depends on T6; FR-5.1 to 5.3; done when
 "Seeded anomalies found, no false alerts on weekends").
 T0–T9 implemented; T0–T7 CI-verified, T8/T9 pushed with
@@ -66,7 +67,7 @@ Viewer; acknowledge/snooze/dismiss Analyst) and example payload
   key). Offline script regenerated; RLS predicates unchanged
   (Anomaly is already one of the 14 protected tables).
 
-## Open decisions (recommendation first)
+## Open decisions (recommendation first) — all RESOLVED as recommended
 
 1. **Rule set + thresholds** — three directional rules only
    (spend-up, CTR-down, conversions-collapse), dual gate

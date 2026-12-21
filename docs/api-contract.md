@@ -120,7 +120,15 @@ the database when Redis is down). CSV export (FR-4.5, priority C)
 is deferred to land with/after the T9 table view — a recorded
 decision, not an oversight.
 
-Anomalies (M5)
+Anomalies (M5) — implemented in T10 (`anomalies.read` Viewer+,
+`anomalies.write` Analyst+). List is paged (page/pageSize ≤100),
+filters status/severity/from/to (both-or-neither, ≤366d) and
+campaignId, sorted metricDate desc then severity desc; expired
+snoozes read as Open. Acknowledge/snooze/dismiss are idempotent
+on repeat; acknowledge/snooze of a dismissed alert is 409
+`anomaly.already_dismissed`; snooze body `{ snoozeUntilUtc }`
+must be future and ≤90 days. Observed/expected/score are decimal
+strings; metric/channel are lowercase strings.
 
 | Method and path | Role | Purpose | PRD |
 | --- | --- | --- | --- |

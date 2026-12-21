@@ -1,8 +1,8 @@
 # T10 design — anomaly detector and alerts API
 
 Decisions referenced as (decision N) are the open questions in
-proposal.md; recommendations are assumed below and marked
-RESOLVED once approved.
+proposal.md; all seven RESOLVED as recommended, approved
+2026-12-21.
 
 ## 1. Existing ground (verified in repo)
 
@@ -235,3 +235,38 @@ thresholds are wrong, not the acceptance.
   alarms erode trust: conservative defaults").
 - Detector evaluates stored metrics only; raw-payload replay
   (T6) re-triggers via the next sync/sweep, no special path.
+
+## 10. Verification record (2026-12-21, local)
+
+Implemented as designed; all seven decisions RESOLVED as
+recommended. No threshold tuning was needed: the seeded
+acceptance (§8) passed exactly on the first run — 3 High alerts
+(Org A Google Brand Search Spend day 52, Org A Meta Prospecting
+Ctr day 55, Org B Amazon Sponsored Products Conversions day 57),
+zero weekend/noise/paused/other alerts, over the real
+generator + normalizer + scheduler hook path.
+
+Receipts: build 0 warnings / 0 errors (warnings-as-errors);
+UnitTests 340/340 (detector units, seeded acceptance,
+re-sync/dismissal preservation, restatement auto-resolve,
+hook-failure + sweep heal, API lifecycle/permissions/404/409/
+snooze expiry/audit fail-closed, permission matrix extended);
+Specs 26/26 (3 new US-6 scenarios); Integration 1 passed +
+48 skipped locally (Docker absent — dedupe-under-RLS,
+concurrent evaluation, cross-tenant invisibility and migration
+shape are CI Testcontainers, unverified locally);
+`openspec validate --all` 11 passed. Migration
+`20261221024328_T10AnomalyDedupeSnooze` (UX_Anomaly_Dedupe +
+SnoozedUntilUtc; EF dropped the now-redundant FK index
+IX_Anomaly_OrganizationId_CampaignId since the dedupe index
+covers its prefix); offline script regenerated, RLS predicates
+unchanged (14 FILTER / 28 BLOCK).
+
+Deviations: none from the approved design. Notes: sweep window
+is trailing 7 days from the latest metric date (a missed
+backfill anomaly older than that heals on the next sync's
+full-window evaluation, not the sweep); snooze records
+ResolvedBy/ResolvedUtc as the acting user/time per spec §6
+scenario wording; idempotent lifecycle repeats write no second
+audit row. Archive (task 6.3) stays open until CI green +
+user review.

@@ -127,7 +127,10 @@ window end] grouped by campaign in memory (≤6 campaigns ×
 ~88 days seeded scale; no N+1, no raw SQL needed — EF under
 tenant filter, RLS backstop).
 
-Safety net: Worker hourly sweep (same tick as sync loop,
+Safety net: Worker hourly sweep (same loop as sync; decoupled
+from the 1-minute due-check tick 2026-12-21 — sweep runs at most
+once per `Anomaly:SweepMinutes`, default 60, tracked in
+`SyncScheduler`; see T6 design §12),
 `Anomaly:Enabled` default true) re-evaluates trailing 7 days
 per org with connected accounts, per-org scope/fresh DI,
 failure isolation per org. Dedupe (§5) makes overlap harmless;

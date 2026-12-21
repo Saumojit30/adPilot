@@ -387,3 +387,31 @@ Original options, for the record:
   IntegrationTests 1 passed + 40 skipped locally — the 5 new T6
   Testcontainers tests are CI-only and UNVERIFIED until the next
   push. SQLite results prove application logic only, never RLS.
+
+## 12. Amendment 2026-12-21 — due-check tick 1 minute (decision 6)
+
+CI run 50715364178 (T8/T9 compose-smoke): seeded login and shell
+passed, but the dashboard KPI poll timed out at 120s ×2 with spend
+stuck at 0.00. Cause: the Worker ticked immediately at startup,
+before the Api seed completed, saw no due accounts, and slept the
+approved hourly interval — seeded (and, in product terms, newly
+connected) accounts waited up to an hour for their first sync.
+
+Fix, product-first: decision 6's tick interval changes from hourly
+to a **1-minute due-check** (`Sync:TickMinutes`, default 1;
+non-positive config falls back to the default, never a busy loop).
+The due rule is unchanged (never synced or last success >24h,
+Error accounts skipped), so no extra syncs occur — discovery is a
+cheap org/account query per tick. 1 minute (not 5) because the
+Playwright KPI poll is 120s: worst case tick wait + backfill must
+fit inside it. Per-tick/per-org failure isolation is unchanged.
+
+The T10 anomaly safety-net sweep, which rode the hourly tick, is
+decoupled: it runs at most once per `Anomaly:SweepMinutes`
+(default 60), tracked in `SyncScheduler` and reported as
+`AnomalySweepRan` on the tick report, so the 7-day re-evaluation
+does not run every minute. Post-sync hook evaluation is unaffected.
+
+Tests: `SyncTickCadenceTests` — tick default/config/fallback,
+sweep interval default/config, never-synced account picked up on
+the next tick, sweep first-tick/59m/60m cadence under a fake clock.

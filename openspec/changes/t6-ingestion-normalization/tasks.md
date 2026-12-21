@@ -92,3 +92,17 @@ verification + user review, as with T2–T5 — task 7.5 stays open.
       Worker sync loop starts (ephemeral-key warning in
       Development). Recorded 2026-12-20.
 - [ ] 7.5 Archive change after CI green + user review
+
+## 8. Bugfix 2026-12-21 — first-sync latency (CI 50715364178)
+
+- [x] 8.1 Due-check tick hourly → 1 minute default
+      (`Sync:TickMinutes`); due rule unchanged (design §12)
+- [x] 8.2 T10 anomaly sweep decoupled from tick: at most once per
+      `Anomaly:SweepMinutes` (default 60), tracked in scheduler,
+      `AnomalySweepRan` on tick report + Worker log
+- [x] 8.3 Cadence tests: config defaults/overrides/fallback,
+      never-synced picked up next tick, sweep cadence fake-clock
+- [x] 8.4 Docs: README, api-contract, compose/.env comments,
+      T10 design sweep note
+- [ ] 8.5 CI green: compose-smoke seeded KPI poll passes on the
+      real stack (archive stays blocked on this + user review)

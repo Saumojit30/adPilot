@@ -80,7 +80,7 @@ Disconnected account returns 409 `adaccount.not_connected`;
 cross-tenant ids return the identical 404. `GET
 /ad-accounts/{id}/sync-runs` (Admin+) lists runs newest first in
 the paged envelope. The Worker executes queued runs and schedules
-daily syncs (hourly tick, due after 24h, Error accounts skipped);
+daily syncs (1-minute due-check tick, due after 24h, Error accounts skipped);
 `lastSyncUtc` means last *success* and `lastError` carries the
 latest failure (FR-2.4).
 

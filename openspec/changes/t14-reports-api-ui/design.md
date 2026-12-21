@@ -195,7 +195,7 @@ text).
 - Viewer reads, cannot generate; Analyst generates;
   removed requester fails closed at claim.
 
-## 10. Decisions awaiting approval (recommendation first)
+## 10. Decisions — RESOLVED 2026-12-21 (all recommendations approved; §10.1 discussed async vs sync, async chosen)
 
 1. **Execution model** — async queue + Worker claim
    + UI polling (ADR-006, contract 202) vs
@@ -250,3 +250,44 @@ text).
 - Fake LLM is the CI/dev default; a real provider
   is config-only (T13) and not required for T14
   acceptance.
+
+## 12. Implementation notes (2026-12-21)
+
+Implemented as designed; deviations/additions recorded honestly:
+
+1. `Report.StartedUtc` added to the §4 migration (claim timestamp)
+   — stale-Running reclaim needs a claim time, and `CreatedUtc`
+   would punish long-queued reports. Migration
+   `20261221140028_T14ReportsQueueOutcome`; offline script
+   regenerated idempotent; RLS verified 14 FILTER / 28 BLOCK.
+2. Token registration split: `AddAdPilotReportTokens` (options +
+   token service only) for the Worker; `AddAdPilotMcp` composes it
+   for the Mcp host. The Api registers neither — signing key never
+   enters the Api host (§3). Same fail-fast/ephemeral rule.
+3. Tool-call rows persist for validator-Failed reports too (the
+   log behind the rejection is evidence, FR-6.4); content and
+   citations are withheld on Failed exactly as designed.
+4. Correlation id for /generate is the report id (the join key
+   option in §3) — no correlation column added.
+5. No `IHttpClientFactory` package: one pooled singleton
+   `HttpClient` (SocketsHttpHandler, 5-minute pooled lifetime,
+   150s timeout) for the single internal ai-service.
+6. CI honesty (§8): report smoke step placed before Playwright
+   with `if: !cancelled()` (MCP/AI smoke steps likewise) so its
+   verdict is independently readable while the KPI Playwright
+   test is known-red/parked. T14 does not claim CI green.
+7. Export download uses an authenticated text fetch
+   (`apiRequestText`, same bearer + single-flight refresh) since
+   the JSON client cannot return `text/markdown`.
+
+Local receipts: build 0 warnings/errors; UnitTests 411/411
+(390 + 8 permission-matrix rows + 13 report tests), Specs 30/30
+(+4 US-7), IntegrationTests 1 passed + 52 skipped (3 new T14
+Testcontainers tests skip locally, Docker absent), Vitest 64/64
+(+11 reports), ESLint/vue-tsc/Vite build clean (ReportDetail
+lazy chunk carries marked+DOMPurify), openspec validate --all
+15/15. UNVERIFIED until CI: RLS invisibility + unique sequence +
+claim concurrency on SQL Server, compose report smoke (real
+Api→Worker→ai-service→MCP chain), Playwright generate flow,
+migration on a fresh database. Archive only after CI green +
+user review (task 7.4 open).

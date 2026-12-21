@@ -1,7 +1,10 @@
 # T14 — Reports API and UI (final core task)
 
-Status: DRAFT 2026-12-21 — awaiting user approval of
-design §10 decisions. Backlog task T14 in
+Status: IMPLEMENTED 2026-12-21 — all 6 design §10 decisions
+approved as recommended (RESOLVED in design §10; execution
+model discussed async vs sync, user chose async Worker queue);
+not archived pending CI green + user review (compose Playwright
+KPI test known-red/parked — T14 does not claim CI green). Backlog task T14 in
 `docs/task-backlog.md` (depends on T13, T8; FR-6.3,
 FR-6.5; done when "US-7 scenarios pass end to end").
 User goal: **T14 is the finish line** — T0–T13

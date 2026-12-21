@@ -141,6 +141,50 @@ jobs:
           # SPA fallback: deep link serves the shell, not a 404.
           curl -fsS http://localhost:8080/dashboard | grep -q '<div id="app">'
 
+      # Sync diagnostic (2026-12-21): seeded KPIs stayed 0.00 for
+      # two runs with no evidence why. Poll lastSyncUtc directly;
+      # on timeout dump sync-runs + Worker logs + overview ranges
+      # so the failure names its cause instead of a KPI timeout.
+      - name: Seeded sync materializes (diagnostic)
+        run: |
+          token=$(curl -fsS -X POST http://localhost:5000/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"a-owner@adpilot.local","password":"AdPilot!Demo2026"}' \
+            | python3 -c "import json,sys; print(json.load(sys.stdin)['accessToken'])")
+          auth="Authorization: Bearer $token"
+          for i in $(seq 1 18); do
+            accounts=$(curl -fsS -H "$auth" http://localhost:5000/api/v1/ad-accounts)
+            echo "poll $i: $accounts"
+            if echo "$accounts" | python3 -c "
+          import json,sys
+          items=json.load(sys.stdin)
+          items=items.get('items',items) if isinstance(items,dict) else items
+          sys.exit(0 if items and all(a.get('lastSyncUtc') for a in items) else 1)"; then
+              echo "All seeded Org A accounts synced"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "FAIL: seeded accounts did not sync within ~180s"
+          for id in $(echo "$accounts" | python3 -c "
+          import json,sys
+          items=json.load(sys.stdin)
+          items=items.get('items',items) if isinstance(items,dict) else items
+          print(' '.join(a['id'] for a in items))"); do
+            echo "--- sync-runs $id"
+            curl -fsS -H "$auth" "http://localhost:5000/api/v1/ad-accounts/$id/sync-runs" || true
+            echo
+          done
+          for days in 30 60; do
+            to=$(date -u -d yesterday +%F); from=$(date -u -d "-$days days" +%F)
+            echo "--- analytics overview ${days}d ($from..$to)"
+            curl -fsS -H "$auth" "http://localhost:5000/api/v1/analytics/overview?from=$from&to=$to" || true
+            echo
+          done
+          echo "--- worker logs (tail)"
+          docker compose -f deploy/docker-compose.yml logs --no-color --tail=200 worker || true
+          exit 1
+
       - name: Set up Node 22 (Playwright)
         uses: actions/setup-node@v4
         with:

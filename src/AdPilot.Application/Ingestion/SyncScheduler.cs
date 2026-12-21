@@ -3,6 +3,7 @@ using AdPilot.Application.MembershipAccess;
 using AdPilot.Application.Tenancy;
 using AdPilot.Domain;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace AdPilot.Application.Ingestion;
 
@@ -27,7 +28,8 @@ public sealed class SyncScheduler(
     ITenantScope tenantScope,
     SyncOptions options,
     TimeProvider clock,
-    AnomalyOptions? anomalyOptions = null)
+    AnomalyOptions? anomalyOptions = null,
+    ILogger<SyncScheduler>? logger = null)
 {
     private readonly object _sweepGate = new();
     private DateTime? _lastSweepUtc;
@@ -126,12 +128,19 @@ public sealed class SyncScheduler(
                     {
                         throw;
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
                         // Executor records ordinary failures itself; an
                         // escape here is infrastructure (DB down etc.).
                         // Isolate it: other accounts/orgs still proceed,
-                        // the run stays for stale reclaim.
+                        // the run stays for stale reclaim. Log it: a
+                        // count-only swallow hid the CI sync poisoning
+                        // (2026-12-21) for two runs.
+                        logger?.LogError(
+                            ex,
+                            "Sync run {SyncRunId} escaped the executor " +
+                            "for organization {OrganizationId}.",
+                            runId, organizationId);
                         failed++;
                     }
                 }
@@ -157,8 +166,13 @@ public sealed class SyncScheduler(
                     {
                         throw;
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
+                        logger?.LogError(
+                            ex,
+                            "Anomaly sweep failed for organization " +
+                            "{OrganizationId}.",
+                            organizationId);
                         failed++;
                     }
                 }
@@ -167,9 +181,15 @@ public sealed class SyncScheduler(
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // One org's failure never blocks the rest (US-3).
+                // One org's failure never blocks the rest (US-3),
+                // but never silently (CI sync poisoning, 2026-12-21).
+                logger?.LogError(
+                    ex,
+                    "Sync tick failed for organization " +
+                    "{OrganizationId}.",
+                    organizationId);
                 failed++;
             }
         }

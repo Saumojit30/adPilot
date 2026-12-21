@@ -2,6 +2,7 @@ using AdPilot.Application.Connectors;
 using AdPilot.Application.MembershipAccess;
 using AdPilot.Application.Tenancy;
 using AdPilot.Domain;
+using Microsoft.Extensions.Logging;
 
 namespace AdPilot.Application.Ingestion;
 
@@ -34,7 +35,8 @@ public sealed class SyncExecutor(
     IFxRateProvider fxRates,
     ISyncCompletionHook completionHook,
     SyncOptions options,
-    TimeProvider clock)
+    TimeProvider clock,
+    ILogger<SyncExecutor>? logger = null)
 {
     public async Task<SyncExecutionResult> ExecuteRunAsync(
         Guid syncRunId, CancellationToken ct)
@@ -147,7 +149,12 @@ public sealed class SyncExecutor(
         catch (Exception ex)
         {
             var (error, markError) = Classify(ex);
-            await store.FailRunAsync(
+            logger?.LogError(
+                ex,
+                "Sync run {SyncRunId} for account {AdAccountId} " +
+                "failed: {Error}",
+                run.Id, account.Id, error);
+            await TryFailRunAsync(
                 run, account, error, markError,
                 AuditEntry.Create(
                     organizationId, null,
@@ -251,7 +258,12 @@ public sealed class SyncExecutor(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var (error, markError) = Classify(ex);
-            await store.FailRunAsync(
+            logger?.LogError(
+                ex,
+                "Replay sync run {SyncRunId} for account " +
+                "{AdAccountId} failed: {Error}",
+                replay.Id, account.Id, error);
+            await TryFailRunAsync(
                 replay, account, error, markError,
                 AuditEntry.Create(
                     organizationId, null,
@@ -263,6 +275,36 @@ public sealed class SyncExecutor(
                 clock.GetUtcNow().UtcDateTime, ct);
             return new SyncExecutionResult(
                 SyncExecutionOutcome.Failed, replay.Id, 0, error);
+        }
+    }
+
+
+    /// <summary>
+    /// Record the failure; if even that throws (DB down), log and
+    /// report Failed anyway — the scheduler counts it, other
+    /// accounts proceed, and stale reclaim eventually frees the
+    /// account. Never let failure-recording escape as an
+    /// unlogged count-only swallow (CI sync poisoning).
+    /// </summary>
+    private async Task TryFailRunAsync(
+        SyncRun run, AdAccount account, string error,
+        bool markAccountError, AuditEntry auditEntry,
+        DateTime finishedUtc, CancellationToken ct)
+    {
+        try
+        {
+            await store.FailRunAsync(
+                run, account, error, markAccountError, auditEntry,
+                finishedUtc, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger?.LogError(
+                ex,
+                "Recording failure of sync run {SyncRunId} for " +
+                "account {AdAccountId} itself failed; run left " +
+                "for stale reclaim.",
+                run.Id, account.Id);
         }
     }
 

@@ -342,15 +342,39 @@ public sealed class EfSyncStore(AdPilotDbContext db, IAuditWriter audit)
         bool markAccountError, AuditEntry auditEntry,
         DateTime finishedUtc, CancellationToken ct)
     {
-        run.Status = SyncRunStatus.Failed;
-        run.FinishedUtc = finishedUtc;
-        run.Error = Truncate(error, 1000);
-        if (account.Status != AdAccountStatus.Disconnected)
+        // Isolation (CI sync poisoning, 2026-12-21): this runs on
+        // the same scoped context as the failed attempt. If
+        // CompleteRunSuccessAsync threw on SaveChanges, its pending
+        // metric/audit inserts are still tracked — saving the
+        // failure would retry them, throw again, and strand the
+        // run Running until stale reclaim, poisoning the account
+        // (QueueAsync keeps returning the active run). Clear the
+        // tracker and re-fetch fresh copies so recording the
+        // failure can only write the failure.
+        var runId = run.Id;
+        var accountId = account.Id;
+        db.ChangeTracker.Clear();
+
+        var freshRun = await db.SyncRuns
+            .FirstOrDefaultAsync(r => r.Id == runId, ct);
+        if (freshRun is null)
         {
-            account.LastError = Truncate(error, 1000);
+            return;
+        }
+
+        freshRun.Status = SyncRunStatus.Failed;
+        freshRun.FinishedUtc = finishedUtc;
+        freshRun.Error = Truncate(error, 1000);
+
+        var freshAccount = await db.AdAccounts
+            .FirstOrDefaultAsync(a => a.Id == accountId, ct);
+        if (freshAccount is not null
+            && freshAccount.Status != AdAccountStatus.Disconnected)
+        {
+            freshAccount.LastError = Truncate(error, 1000);
             if (markAccountError)
             {
-                account.Status = AdAccountStatus.Error;
+                freshAccount.Status = AdAccountStatus.Error;
             }
         }
 

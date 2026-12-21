@@ -27,6 +27,9 @@ public static class Permissions
     public const string AnalyticsRead = "analytics.read";
     public const string AnomaliesRead = "anomalies.read";
     public const string AnomaliesWrite = "anomalies.write";
+    // T12: recommendations.read Analyst+ (mcp-design tool gate;
+    // api-contract Viewer divergence recorded in T12 design §1).
+    public const string RecommendationsRead = "recommendations.read";
 
     /// <summary>Every permission, for policy registration and matrix tests.</summary>
     public static readonly IReadOnlyList<string> All =
@@ -43,6 +46,7 @@ public static class Permissions
         AnalyticsRead,
         AnomaliesRead,
         AnomaliesWrite,
+        RecommendationsRead,
     ];
 
     private static readonly IReadOnlyDictionary<Role, string[]> Map =
@@ -55,7 +59,7 @@ public static class Permissions
             [Role.Analyst] =
             [
                 AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead,
-                AnomaliesRead, AnomaliesWrite,
+                AnomaliesRead, AnomaliesWrite, RecommendationsRead,
             ],
             // T5: adaccounts.write Admin+ (FR-2.1/US-2; Analyst 403).
             // T6: adaccounts.sync Admin+ (catalogue role D, decision 3).
@@ -65,14 +69,14 @@ public static class Permissions
                 AdAccountsRead, AdAccountsWrite, AdAccountsSync,
                 OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
-                AnomaliesRead, AnomaliesWrite,
+                AnomaliesRead, AnomaliesWrite, RecommendationsRead,
             ],
             [Role.Owner] =
             [
                 AdAccountsRead, AdAccountsWrite, AdAccountsSync,
                 OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
-                AnomaliesRead, AnomaliesWrite,
+                AnomaliesRead, AnomaliesWrite, RecommendationsRead,
                 MembersRoleChange, MembersRemove,
             ],
         };

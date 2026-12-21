@@ -20,7 +20,9 @@ namespace AdPilot.Infrastructure.Anomalies;
 public static class AnomaliesServiceCollectionExtensions
 {
     public static IServiceCollection AddAdPilotAnomalies(
-        this IServiceCollection services, IConfiguration configuration)
+        this IServiceCollection services,
+        IConfiguration configuration,
+        bool registerSyncHook = true)
     {
         var defaults = new AnomalyOptions();
         services.AddSingleton(defaults with
@@ -50,8 +52,14 @@ public static class AnomaliesServiceCollectionExtensions
         services.AddScoped<AcknowledgeAnomaly>();
         services.AddScoped<SnoozeAnomaly>();
         services.AddScoped<DismissAnomaly>();
-        services.Replace(ServiceDescriptor.Scoped<
-            ISyncCompletionHook, CompositeSyncCompletionHook>());
+        // T12: the Mcp host registers anomalies read-only without
+        // ingestion, so it must not pull the sync hook (which needs
+        // ISyncStore) into its composition.
+        if (registerSyncHook)
+        {
+            services.Replace(ServiceDescriptor.Scoped<
+                ISyncCompletionHook, CompositeSyncCompletionHook>());
+        }
         return services;
     }
 }

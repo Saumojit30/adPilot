@@ -86,6 +86,10 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__SqlServer: "Server=sqlserver,1433;Database=AdPilot;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
       ConnectionStrings__Redis: "redis:6379"
+      # T12 report-token signing key (shared Api<->Mcp only). Empty
+      # in Development = ephemeral key with a loud warning; required
+      # outside Development.
+      Mcp__SigningKey: "${ADPILOT_MCP_SIGNING_KEY:-}"
     # Published for local debugging only; in production the MCP server is
     # reachable only from the Compose network (architecture.md section 6).
     ports:

@@ -33,6 +33,8 @@ public static class AuditActions
     public const string AdAccountSyncSucceeded = "adaccount.sync_succeeded";
     public const string AdAccountSyncFailed = "adaccount.sync_failed";
     public const string ReportToolCalled = "report.tool_called";
+    // T12: denied MCP tool calls (permission/rate/unknown tool).
+    public const string ReportToolDenied = "report.tool_denied";
 
     // T10 anomaly lifecycle (FR-5.2/5.3): detected/auto_resolved actor
     // is system (null); acknowledged/snoozed/dismissed actor is caller.

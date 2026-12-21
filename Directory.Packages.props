@@ -36,5 +36,7 @@
     <!-- T2 local API tests: SQLite substitute DB (proves nothing about RLS). -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <!-- T12: official MCP C# SDK (ADR-003), AspNetCore streamable HTTP. -->
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
   </ItemGroup>
 </Project>

@@ -108,6 +108,8 @@ jobs:
       # (base64 of 32 bytes) so seeded credentials encrypt stably.
       ADPILOT_SEED_ENABLED: "true"
       ADPILOT_CREDENTIAL_ENCRYPTION_KEY: "Y2ktb25seS1jcmVkZW50aWFsLWtleS0zMi1ieXRlcyE="
+      # T12: CI-only MCP report-token signing key for the smoke step.
+      ADPILOT_MCP_SIGNING_KEY: "ci-only-mcp-signing-key-at-least-32-chars"
     steps:
       - uses: actions/checkout@v4
 
@@ -198,6 +200,11 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
           npm run test:e2e
+
+      # T12: MCP tool surface over the real stack — report-token
+      # auth, per-role tool filtering, seeded summary spend.
+      - name: MCP smoke (report token, tools, summary)
+        run: python3 deploy/ci/mcp-smoke.py
 
       - name: Dump compose state + logs on failure
         if: failure()

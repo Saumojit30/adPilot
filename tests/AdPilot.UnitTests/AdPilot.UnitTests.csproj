@@ -13,5 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AdPilot.Api\AdPilot.Api.csproj" />
+    <!-- T12: Mcp host tests; alias avoids the global Program clash with Api. -->
+    <ProjectReference Include="..\..\src\AdPilot.Mcp\AdPilot.Mcp.csproj" Aliases="McpHost" />
   </ItemGroup>
 </Project>

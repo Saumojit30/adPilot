@@ -28,6 +28,8 @@ public static partial class TenantSourceScanRules
     [
         "TenantMiddleware.cs",  // claims -> ambient tenant scope
         "JwtTokenService.cs",   // token minting
+        "ReportTokenService.cs", // T12 report-token mint/validate
+        "ReportTokenAuthMiddleware.cs", // T12 claims -> principal
     ];
 
     public static IReadOnlyList<string> ScanIgnoreQueryFilters(

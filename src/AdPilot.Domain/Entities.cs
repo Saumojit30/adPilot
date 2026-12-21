@@ -284,7 +284,15 @@ public sealed class Report : ITenantOwned
     public string? ContentMarkdown { get; set; }
     public string? ModelName { get; set; }
     public string? PromptVersion { get; set; }
+    // T14: terminal failure evidence + citations verbatim from the
+    // T13 envelope (JSON arrays), claim bookkeeping for the Worker
+    // queue (attempt bound + stale-Running reclaim).
+    public string? FailureReason { get; set; }
+    public string? ViolationsJson { get; set; }
+    public string? CitationsJson { get; set; }
+    public int Attempts { get; set; }
     public DateTime CreatedUtc { get; set; }
+    public DateTime? StartedUtc { get; set; }
     public DateTime? CompletedUtc { get; set; }
 
     public Organization? Organization { get; set; }
@@ -297,11 +305,15 @@ public sealed class ReportToolCall : ITenantOwned
     public Guid Id { get; set; }
     public Guid OrganizationId { get; set; }
     public Guid ReportId { get; set; }
+    // T14: per-report sequence = the toolCallId citation key;
+    // outcome success/denied/error per the T13 tool-call log.
+    public int Sequence { get; set; }
     public string ToolName { get; set; } = string.Empty;
     public string ArgumentsJson { get; set; } = string.Empty;
     public string ResultHash { get; set; } = string.Empty;
     public int RowCount { get; set; }
     public long LatencyMs { get; set; }
+    public string Outcome { get; set; } = string.Empty;
     public DateTime CreatedUtc { get; set; }
 
     public Report? Report { get; set; }

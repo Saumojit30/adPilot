@@ -56,7 +56,16 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../views/AlertsView.vue'),
         meta: { access: 'auth-org' },
       },
-      { path: 'reports', ...placeholder('Reports', 'T14'), meta: { access: 'auth-org' } },
+      {
+        path: 'reports',
+        component: () => import('../views/ReportsView.vue'),
+        meta: { access: 'auth-org' },
+      },
+      {
+        path: 'reports/:id',
+        component: () => import('../views/ReportDetailView.vue'),
+        meta: { access: 'auth-org' },
+      },
       {
         path: 'ad-accounts',
         component: () => import('../views/AdAccountsView.vue'),

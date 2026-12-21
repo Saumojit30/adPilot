@@ -3,7 +3,9 @@ using AdPilot.Infrastructure.Analytics;
 using AdPilot.Infrastructure.Anomalies;
 using AdPilot.Infrastructure.Connectors;
 using AdPilot.Infrastructure.Ingestion;
+using AdPilot.Infrastructure.Mcp;
 using AdPilot.Infrastructure.MembershipAccess;
+using AdPilot.Infrastructure.Reports;
 using AdPilot.Infrastructure.Persistence;
 using AdPilot.Worker;
 using Serilog;
@@ -45,7 +47,24 @@ try
     builder.Services.AddAdPilotAnalytics(builder.Configuration);
     // T10: post-sync anomaly evaluation + hourly sweep in the tick.
     builder.Services.AddAdPilotAnomalies(builder.Configuration);
+    // T14 report generation: Worker is the sole report-token minter
+    // (Mcp:SigningKey fail-fast outside Development, ephemeral dev
+    // key with loud warning) and sole ai-service client. The Api
+    // holds neither (design §1/§3).
+    var mcpOptions = builder.Services.AddAdPilotReportTokens(
+        builder.Configuration, builder.Environment.IsDevelopment());
+    if (mcpOptions.IsEphemeral)
+    {
+        Log.Warning(
+            "No Mcp:SigningKey configured: ephemeral Development key; " +
+            "report tokens minted here will be rejected by the Mcp " +
+            "host. Set Mcp__SigningKey to the same value on Worker " +
+            "and Mcp hosts.");
+    }
+    builder.Services.AddAdPilotReports(
+        builder.Configuration, registerGeneration: true);
     builder.Services.AddHostedService<SyncWorkerService>();
+    builder.Services.AddHostedService<ReportWorkerService>();
     var host = builder.Build();
     await host.RunAsync();
 }

@@ -8,7 +8,7 @@ namespace AdPilot.Infrastructure.Mcp;
 
 // T12 report tokens (design §3, decision 2): HS256 JWT, issuer
 // adpilot, audience mcp, scope read, 10-minute expiry, dedicated
-// Mcp:SigningKey shared only Api↔Mcp. The user access token
+// Mcp:SigningKey shared only Worker↔Mcp (T14 mint-at-claim). The user access token
 // (aud adpilot-api) fails validation here — SEC-6. Validation is
 // fail-closed: signature, issuer, audience, lifetime (≤60s skew),
 // scope, and claim presence/parseability all required.

@@ -136,3 +136,28 @@ function isFieldErrors(v: unknown): v is Record<string, string[]> {
     Object.values(v).every((x) => Array.isArray(x) && x.every((y) => typeof y === 'string'))
   )
 }
+
+/**
+ * Authenticated text download (T14 report export): same bearer +
+ * single-flight refresh retry as apiRequest, but returns the raw
+ * body text instead of parsed JSON.
+ */
+export async function apiRequestText(path: string): Promise<string> {
+  const attempt = async (): Promise<Response> => {
+    const headers: Record<string, string> = {
+      'X-Correlation-Id': crypto.randomUUID(),
+    }
+    const token = hooks?.getAccessToken()
+    if (token) headers.Authorization = `Bearer ${token}`
+    return fetch(`/api/v1${path}`, { headers })
+  }
+  let response = await attempt()
+  if (response.status === 401 && (await refreshOnce())) {
+    response = await attempt()
+  }
+  const text = await response.text()
+  if (!response.ok) {
+    throw toProblem(response.status, text ? safeParse(text) : undefined)
+  }
+  return text
+}

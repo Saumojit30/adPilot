@@ -11,15 +11,47 @@ namespace AdPilot.Infrastructure.Mcp;
 /// dispatcher, guards, recommendation store. Signing key fails fast
 /// outside Development; in Development an ephemeral per-process key
 /// is generated with a loud warning at the host (mirrors
-/// Auth:SigningKey handling). Api registers this too so T14 can mint;
-/// only the Mcp host validates and serves tools.
+/// Auth:SigningKey handling).
+///
+/// T14 minting point (design §3): the Worker is the only minter and
+/// registers <see cref="AddAdPilotReportTokens"/> only — the signing
+/// key never enters the Api host, and the Worker does not serve
+/// tools. Only the Mcp host validates and serves tools.
 /// </summary>
 public static class McpServiceCollectionExtensions
 {
+    /// <summary>
+    /// Options + report-token service only (Worker minting, T14).
+    /// Same fail-fast/ephemeral key rule as the Mcp host.
+    /// </summary>
+    public static McpOptions AddAdPilotReportTokens(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        bool isDevelopment)
+    {
+        var options = BindOptions(configuration, isDevelopment);
+        services.AddSingleton(options);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IReportTokenService, ReportTokenService>();
+        return options;
+    }
+
     public static McpOptions AddAdPilotMcp(
         this IServiceCollection services,
         IConfiguration configuration,
         bool isDevelopment)
+    {
+        var options = services.AddAdPilotReportTokens(
+            configuration, isDevelopment);
+        services.AddSingleton<McpRateLimiter>();
+        services.AddSingleton<McpToolCallSequencer>();
+        services.AddScoped<IRecommendationStore, EfRecommendationStore>();
+        services.AddScoped<McpToolService>();
+        return options;
+    }
+
+    private static McpOptions BindOptions(
+        IConfiguration configuration, bool isDevelopment)
     {
         var options = new McpOptions();
         configuration.GetSection(McpOptions.SectionName).Bind(options);
@@ -36,7 +68,7 @@ public static class McpServiceCollectionExtensions
                 throw new InvalidOperationException(
                     "Mcp:SigningKey must be configured with at least 32 " +
                     "characters (environment locally, Key Vault on Azure). " +
-                    "It is shared only between the Api and Mcp hosts.");
+                    "It is shared only between the Worker and Mcp hosts.");
             }
 
             options.SigningKey = Convert.ToBase64String(
@@ -44,13 +76,6 @@ public static class McpServiceCollectionExtensions
             options.IsEphemeral = true;
         }
 
-        services.AddSingleton(options);
-        services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<IReportTokenService, ReportTokenService>();
-        services.AddSingleton<McpRateLimiter>();
-        services.AddSingleton<McpToolCallSequencer>();
-        services.AddScoped<IRecommendationStore, EfRecommendationStore>();
-        services.AddScoped<McpToolService>();
         return options;
     }
 }

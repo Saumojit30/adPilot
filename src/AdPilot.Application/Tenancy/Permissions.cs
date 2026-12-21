@@ -30,6 +30,11 @@ public static class Permissions
     // T12: recommendations.read Analyst+ (mcp-design tool gate;
     // api-contract Viewer divergence recorded in T12 design §1).
     public const string RecommendationsRead = "recommendations.read";
+    // T14: reports.read Viewer+ (list/detail/export),
+    // reports.generate Analyst+ (queue + tool-call log) — contract
+    // roles (design §5, decision 2).
+    public const string ReportsRead = "reports.read";
+    public const string ReportsGenerate = "reports.generate";
 
     /// <summary>Every permission, for policy registration and matrix tests.</summary>
     public static readonly IReadOnlyList<string> All =
@@ -47,6 +52,8 @@ public static class Permissions
         AnomaliesRead,
         AnomaliesWrite,
         RecommendationsRead,
+        ReportsRead,
+        ReportsGenerate,
     ];
 
     private static readonly IReadOnlyDictionary<Role, string[]> Map =
@@ -55,11 +62,13 @@ public static class Permissions
             // T10: anomalies.read Viewer+, anomalies.write Analyst+
             // (catalogue V/A) — first Analyst != Viewer split.
             [Role.Viewer] =
-                [AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead, AnomaliesRead],
+                [AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead, AnomaliesRead,
+                 ReportsRead],
             [Role.Analyst] =
             [
                 AdAccountsRead, OrganizationsCurrentRead, AnalyticsRead,
                 AnomaliesRead, AnomaliesWrite, RecommendationsRead,
+                ReportsRead, ReportsGenerate,
             ],
             // T5: adaccounts.write Admin+ (FR-2.1/US-2; Analyst 403).
             // T6: adaccounts.sync Admin+ (catalogue role D, decision 3).
@@ -70,6 +79,7 @@ public static class Permissions
                 OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
                 AnomaliesRead, AnomaliesWrite, RecommendationsRead,
+                ReportsRead, ReportsGenerate,
             ],
             [Role.Owner] =
             [
@@ -77,6 +87,7 @@ public static class Permissions
                 OrganizationsCurrentRead,
                 MembersRead, InvitationsManage, AuditRead, AnalyticsRead,
                 AnomaliesRead, AnomaliesWrite, RecommendationsRead,
+                ReportsRead, ReportsGenerate,
                 MembersRoleChange, MembersRemove,
             ],
         };

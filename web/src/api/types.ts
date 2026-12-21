@@ -263,3 +263,49 @@ export interface OrganizationDto {
   reportingCurrency: string
   sensitivity: string
 }
+
+// --- Reports (T14 endpoints) ---------------------------------------
+// Content/citations are verbatim post-validator text; figures are
+// never reformatted client-side (design §7).
+
+export type ReportStatus = 'Queued' | 'Running' | 'Completed' | 'Failed'
+
+export interface QueuedReportResponse {
+  id: string
+  status: ReportStatus | string
+}
+
+export interface ReportCitationDto {
+  toolCallId: string
+  toolName: string
+}
+
+export interface ReportListItemDto {
+  id: string
+  status: ReportStatus | string
+  prompt: string
+  from: string
+  to: string
+  requestedBy: string
+  requestedByName: string
+  createdUtc: string
+  completedUtc: string | null
+}
+
+export interface ReportDetailDto extends ReportListItemDto {
+  contentMarkdown: string | null
+  citations: ReportCitationDto[]
+  modelName: string | null
+  promptVersion: string | null
+  failureReason: string | null
+  violations: unknown[]
+}
+
+export interface ReportToolCallDto {
+  toolCallId: string
+  toolName: string
+  arguments: Record<string, unknown>
+  rowCount: number
+  latencyMs: number
+  outcome: string
+}

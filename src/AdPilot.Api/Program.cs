@@ -15,6 +15,7 @@ using AdPilot.Infrastructure.Seed;
 using AdPilot.Infrastructure.Identity;
 using AdPilot.Infrastructure.Ingestion;
 using AdPilot.Infrastructure.MembershipAccess;
+using AdPilot.Infrastructure.Reports;
 using AdPilot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -50,6 +51,10 @@ builder.Services.AddAdPilotAnalytics(builder.Configuration);
 // T10 anomaly detector + alerts API; composite sync hook (cache
 // invalidation then evaluation) replaces the cache-only hook.
 builder.Services.AddAdPilotAnomalies(builder.Configuration);
+// T14 reports API: store + queue/read use cases only. The Api never
+// calls the ai-service and never holds Mcp:SigningKey — the Worker
+// is the sole minter + sole ai-service client (design §1/§3).
+builder.Services.AddAdPilotReports(builder.Configuration);
 // T5 connectors + credential encryption (fail-fast key outside
 // Development) and the production-guarded demo seeder.
 var credentialOptions = builder.Services.AddAdPilotConnectors(

@@ -36,6 +36,13 @@ public static class AuditActions
     // T12: denied MCP tool calls (permission/rate/unknown tool).
     public const string ReportToolDenied = "report.tool_denied";
 
+    // T14 report lifecycle bookends (design §5): requested actor is
+    // the caller; completed/failed actor is system with the
+    // requester id in detail. Never prompt/content/token in detail.
+    public const string ReportRequested = "report.requested";
+    public const string ReportCompleted = "report.completed";
+    public const string ReportFailed = "report.failed";
+
     // T10 anomaly lifecycle (FR-5.2/5.3): detected/auto_resolved actor
     // is system (null); acknowledged/snoozed/dismissed actor is caller.
     public const string AnomalyDetected = "anomaly.detected";

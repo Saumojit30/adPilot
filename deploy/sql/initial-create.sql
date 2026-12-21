@@ -852,3 +852,88 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    DROP INDEX [IX_ReportToolCall_OrganizationId_ReportId] ON [ReportToolCall];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    ALTER TABLE [ReportToolCall] ADD [Outcome] nvarchar(32) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    ALTER TABLE [ReportToolCall] ADD [Sequence] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    ALTER TABLE [Report] ADD [Attempts] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    ALTER TABLE [Report] ADD [CitationsJson] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    ALTER TABLE [Report] ADD [FailureReason] nvarchar(512) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    ALTER TABLE [Report] ADD [StartedUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    ALTER TABLE [Report] ADD [ViolationsJson] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UX_ReportToolCall_Org_Report_Sequence] ON [ReportToolCall] ([OrganizationId], [ReportId], [Sequence]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221140028_T14ReportsQueueOutcome'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221140028_T14ReportsQueueOutcome', N'10.0.16');
+END;
+
+COMMIT;
+GO
+

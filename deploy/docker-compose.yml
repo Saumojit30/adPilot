@@ -71,6 +71,11 @@ services:
       # T6 scheduled sync (1-min due-check tick, due after 24h); set false to
       # run manual syncs only.
       Sync__Enabled: "${ADPILOT_SYNC_ENABLED:-true}"
+      # T14 report generation: Worker is the sole report-token
+      # minter (same Mcp__SigningKey as the Mcp host; the Api never
+      # holds it) and sole ai-service client.
+      Mcp__SigningKey: "${ADPILOT_MCP_SIGNING_KEY:-}"
+      AiService__BaseUrl: "http://ai-service:8000"
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -86,7 +91,8 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__SqlServer: "Server=sqlserver,1433;Database=AdPilot;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
       ConnectionStrings__Redis: "redis:6379"
-      # T12 report-token signing key (shared Api<->Mcp only). Empty
+      # T12 report-token signing key (shared Worker<->Mcp only,
+      # T14 mint-at-claim; the Api never holds it). Empty
       # in Development = ephemeral key with a loud warning; required
       # outside Development.
       Mcp__SigningKey: "${ADPILOT_MCP_SIGNING_KEY:-}"

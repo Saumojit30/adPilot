@@ -544,7 +544,13 @@ public sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
         builder.Property(e => e.ContentMarkdown).HasColumnType("nvarchar(max)");
         builder.Property(e => e.ModelName).HasMaxLength(128);
         builder.Property(e => e.PromptVersion).HasMaxLength(64);
+        // T14 queue/outcome columns (design §4).
+        builder.Property(e => e.FailureReason).HasMaxLength(512);
+        builder.Property(e => e.ViolationsJson).HasColumnType("nvarchar(max)");
+        builder.Property(e => e.CitationsJson).HasColumnType("nvarchar(max)");
+        builder.Property(e => e.Attempts).HasDefaultValue(0);
         builder.Property(e => e.CreatedUtc).HasColumnType("datetime2");
+        builder.Property(e => e.StartedUtc).HasColumnType("datetime2");
         builder.Property(e => e.CompletedUtc).HasColumnType("datetime2");
         builder.HasIndex(e => new { e.OrganizationId, e.CreatedUtc })
             .IsDescending(false, true)
@@ -576,7 +582,13 @@ public sealed class ReportToolCallConfiguration : IEntityTypeConfiguration<Repor
         builder.Property(e => e.ToolName).HasMaxLength(100);
         builder.Property(e => e.ArgumentsJson).HasColumnType("nvarchar(max)");
         builder.Property(e => e.ResultHash).HasMaxLength(128);
+        builder.Property(e => e.Outcome).HasMaxLength(32);
         builder.Property(e => e.CreatedUtc).HasColumnType("datetime2");
+        // T14: citation sequence unique per report — a replayed or
+        // retried persist cannot duplicate citation rows (design §4).
+        builder.HasIndex(e => new { e.OrganizationId, e.ReportId, e.Sequence })
+            .IsUnique()
+            .HasDatabaseName("UX_ReportToolCall_Org_Report_Sequence");
         builder.HasOne(e => e.Report).WithMany()
             .HasForeignKey(e => new { e.OrganizationId, e.ReportId })
             .HasPrincipalKey(e => new { e.OrganizationId, e.Id })

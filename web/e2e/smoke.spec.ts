@@ -157,3 +157,40 @@ test('seeded alerts visible and acknowledge flow', async ({ page }) => {
     await expect(badge).toHaveCount(0)
   }
 })
+
+// T14 (FR-6.3–6.5, US-7): seeded login -> Reports -> generate ->
+// detail polls to Completed with citations visible. Generation is
+// async (Worker claim + ai-service fake LLM + MCP tools), so poll
+// the detail status; never assert Completed immediately.
+test('seeded report generation completes with citations', async ({ page }) => {
+  test.setTimeout(240_000)
+  await page.goto('/login')
+  await page.fill('#email', SEEDED_EMAIL)
+  await page.fill('#password', SEEDED_PASSWORD)
+  await page.click('button[type=submit]')
+  await expect(page.getByText('Workspace ready')).toBeVisible()
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Reports', exact: true })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible()
+
+  await page.fill('#report-prompt', 'Summarize ad performance for the period.')
+  await page.getByRole('button', { name: 'Generate report' }).click()
+
+  // Detail page: status chip reaches Completed, citations render.
+  await expect(page.getByRole('heading', { name: 'Report' })).toBeVisible()
+  await expect
+    .poll(
+      async () => {
+        const chip = page.locator('.status-chip').first()
+        return (await chip.textContent())?.trim() ?? ''
+      },
+      { timeout: 180_000, intervals: [5_000] },
+    )
+    .toBe('Completed')
+  await expect(page.locator('.report-content')).toContainText('[tc:')
+  await expect(page.getByRole('heading', { name: 'Citations' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Export .md' })).toBeVisible()
+})

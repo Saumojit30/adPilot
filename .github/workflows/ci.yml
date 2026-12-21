@@ -215,6 +215,16 @@ jobs:
           docker compose -f deploy/docker-compose.yml logs --no-color --tail=200 worker || true
           exit 1
 
+      # T14: report flow over the real chain (Api queue -> Worker
+      # mint-at-claim -> ai-service fake LLM -> MCP tools -> cited
+      # Completed + export + viewer gate). Placed before Playwright
+      # and guarded !cancelled so its verdict is independently
+      # readable while the KPI Playwright test is known-red/parked
+      # (design §8) — T14 does not claim CI green.
+      - name: Report smoke (queue to cited Completed, T14)
+        if: ${{ !cancelled() }}
+        run: python3 deploy/ci/report-smoke.py
+
       - name: Set up Node 22 (Playwright)
         uses: actions/setup-node@v4
         with:
@@ -232,11 +242,13 @@ jobs:
       # T12: MCP tool surface over the real stack — report-token
       # auth, per-role tool filtering, seeded summary spend.
       - name: MCP smoke (report token, tools, summary)
+        if: ${{ !cancelled() }}
         run: python3 deploy/ci/mcp-smoke.py
 
       # T13: AI generate over the real stack — fake LLM, MCP tools,
       # numeric validator, citations resolve.
       - name: AI smoke (generate report, fake LLM)
+        if: ${{ !cancelled() }}
         run: |
           curl -fsS http://localhost:8000/health/live
           python3 deploy/ci/ai-smoke.py

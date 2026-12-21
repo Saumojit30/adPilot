@@ -713,6 +713,14 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("CitationsJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime?>("CompletedUtc")
                         .HasColumnType("datetime2");
 
@@ -721,6 +729,10 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.Property<DateOnly>("FromDate")
                         .HasColumnType("date");
@@ -744,6 +756,9 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RequestedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("StartedUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(9)
@@ -751,6 +766,9 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
 
                     b.Property<DateOnly>("ToDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("ViolationsJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
@@ -789,6 +807,11 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<Guid>("ReportId")
                         .HasColumnType("uniqueidentifier");
 
@@ -798,6 +821,9 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(128)");
 
                     b.Property<int>("RowCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Sequence")
                         .HasColumnType("int");
 
                     b.Property<string>("ToolName")
@@ -810,7 +836,9 @@ namespace AdPilot.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("OrganizationId", "Id")
                         .HasName("AK_ReportToolCall_OrganizationId_Id");
 
-                    b.HasIndex("OrganizationId", "ReportId");
+                    b.HasIndex("OrganizationId", "ReportId", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ReportToolCall_Org_Report_Sequence");
 
                     b.ToTable("ReportToolCall", null, t =>
                         {

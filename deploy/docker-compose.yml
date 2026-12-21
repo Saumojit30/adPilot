@@ -68,7 +68,7 @@ services:
       ConnectionStrings__SqlServer: "Server=sqlserver,1433;Database=AdPilot;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
       ConnectionStrings__Redis: "redis:6379"
       ADPILOT_CREDENTIAL_ENCRYPTION_KEY: "${ADPILOT_CREDENTIAL_ENCRYPTION_KEY:-}"
-      # T6 scheduled sync (hourly tick, due after 24h); set false to
+      # T6 scheduled sync (1-min due-check tick, due after 24h); set false to
       # run manual syncs only.
       Sync__Enabled: "${ADPILOT_SYNC_ENABLED:-true}"
     depends_on:

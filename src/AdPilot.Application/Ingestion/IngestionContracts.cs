@@ -12,12 +12,16 @@ namespace AdPilot.Application.Ingestion;
 /// <summary>
 /// Sync behaviour knobs; defaults are the approved decisions
 /// (overlap 3d, initial+3 retries 2s/8s/30s, RetryAfter cap 2min,
-/// raw retention 30d, hourly tick, due after 24h).
+/// raw retention 30d, due after 24h) as amended 2026-12-21: the
+/// due-check tick is 1 minute, not hourly — discovery is a cheap
+/// org/account query and the due rule is unchanged, so a newly
+/// connected/seeded account gets its first sync within ~1 minute
+/// instead of waiting out an hourly sleep (CI 50715364178).
 /// </summary>
 public sealed record SyncOptions
 {
     public bool Enabled { get; init; } = true;
-    public TimeSpan TickInterval { get; init; } = TimeSpan.FromHours(1);
+    public TimeSpan TickInterval { get; init; } = TimeSpan.FromMinutes(1);
     public int BackfillDays { get; init; } = 60;
     public int OverlapDays { get; init; } = 3;
     public TimeSpan DueAfter { get; init; } = TimeSpan.FromHours(24);

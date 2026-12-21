@@ -15,7 +15,7 @@ namespace AdPilot.Infrastructure.Anomalies;
 /// cache invalidation then anomaly evaluation, isolated failures).
 /// Register AFTER AddAdPilotAnalytics so the composite replaces the
 /// cache-only hook. Config: Anomaly:Enabled (sweep, default true),
-/// Anomaly:SweepDays (default 7).
+/// Anomaly:SweepDays (default 7), Anomaly:SweepMinutes (default 60).
 /// </summary>
 public static class AnomaliesServiceCollectionExtensions
 {
@@ -35,6 +35,13 @@ public static class AnomaliesServiceCollectionExtensions
                     out var sweepDays) && sweepDays > 0
                 ? sweepDays
                 : defaults.SweepDays,
+            SweepInterval = TimeSpan.FromMinutes(
+                int.TryParse(
+                    configuration["Anomaly:SweepMinutes"],
+                    NumberStyles.Integer, CultureInfo.InvariantCulture,
+                    out var sweepMinutes) && sweepMinutes > 0
+                    ? sweepMinutes
+                    : (int)defaults.SweepInterval.TotalMinutes),
         });
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAnomalyStore, EfAnomalyStore>();

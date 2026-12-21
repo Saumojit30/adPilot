@@ -11,12 +11,16 @@ namespace AdPilot.Application.Ingestion;
 // org (T3 job shape), reclaims stale runs, queues due scheduled
 // syncs, executes queued runs sequentially, purges raw payloads past
 // retention. One account/org failure never blocks the rest (US-3).
-// The Worker host owns the hourly timer; this class is one tick,
-// directly testable.
+// The Worker host owns the timer (1-minute due-check tick since
+// 2026-12-21, decision 6 as amended); this class is one tick,
+// directly testable. The T10 anomaly sweep is decoupled from the
+// tick cadence: it runs at most once per AnomalyOptions
+// .SweepInterval (hourly), tracked here on the singleton.
 
 public sealed record SyncTickReport(
     int Organizations, int Queued, int Succeeded, int Failed,
-    int Reclaimed, int RawPurged, int AnomaliesCreated = 0);
+    int Reclaimed, int RawPurged, int AnomaliesCreated = 0,
+    bool AnomalySweepRan = false);
 
 public sealed class SyncScheduler(
     IServiceScopeFactory scopeFactory,
@@ -25,8 +29,33 @@ public sealed class SyncScheduler(
     TimeProvider clock,
     AnomalyOptions? anomalyOptions = null)
 {
+    private readonly object _sweepGate = new();
+    private DateTime? _lastSweepUtc;
+
     public async Task<SyncTickReport> RunTickAsync(CancellationToken ct)
     {
+        // Decide sweep cadence once per tick, before the org loop:
+        // first tick sweeps, later ticks sweep only once the
+        // interval has elapsed. Marked when due even if an org's
+        // sweep fails — that org retries next interval, exactly
+        // the pre-decoupling hourly behaviour, and per-org failure
+        // isolation below is unchanged.
+        var anomaly = anomalyOptions ?? new AnomalyOptions();
+        var sweepDue = false;
+        if (anomaly.Enabled)
+        {
+            var tickNow = clock.GetUtcNow().UtcDateTime;
+            lock (_sweepGate)
+            {
+                sweepDue = _lastSweepUtc is null
+                    || tickNow - _lastSweepUtc.Value >= anomaly.SweepInterval;
+                if (sweepDue)
+                {
+                    _lastSweepUtc = tickNow;
+                }
+            }
+        }
+
         IReadOnlyList<Guid> organizationIds;
         using (var scope = scopeFactory.CreateScope())
         {
@@ -114,8 +143,7 @@ public sealed class SyncScheduler(
                 // trailing days so a failed post-sync hook self-heals;
                 // dedupe makes overlap idempotent. Isolated: a sweep
                 // failure never fails the sync tick for other orgs.
-                var anomaly = anomalyOptions ?? new AnomalyOptions();
-                if (anomaly.Enabled)
+                if (sweepDue)
                 {
                     try
                     {
@@ -148,7 +176,7 @@ public sealed class SyncScheduler(
 
         return new SyncTickReport(
             organizationIds.Count, queued, succeeded, failed,
-            reclaimed, purged, anomaliesCreated);
+            reclaimed, purged, anomaliesCreated, sweepDue);
     }
 
     /// <summary>

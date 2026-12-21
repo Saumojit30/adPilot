@@ -16,6 +16,14 @@ public sealed record AnomalyOptions
 
     /// <summary>Sweep re-evaluates this many trailing days per org.</summary>
     public int SweepDays { get; init; } = 7;
+
+    /// <summary>
+    /// Minimum interval between safety-net sweeps (default hourly,
+    /// design §4). Decoupled from the 1-minute sync due-check tick
+    /// (2026-12-21): the sweep re-evaluates 7 days per org, so it
+    /// must not ride every tick.
+    /// </summary>
+    public TimeSpan SweepInterval { get; init; } = TimeSpan.FromHours(1);
 }
 
 /// <summary>One alert as the API returns it; decimals are strings.</summary>

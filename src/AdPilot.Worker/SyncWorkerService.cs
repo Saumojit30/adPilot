@@ -4,7 +4,7 @@ namespace AdPilot.Worker;
 
 /// <summary>
 /// T6 sync loop (FR-3.1, decision 6): replaces the T0 heartbeat.
-/// Ticks immediately, then hourly (Sync:TickMinutes): the scheduler
+/// Ticks immediately, then every Sync:TickMinutes (default 1): the scheduler
 /// loops organizations with per-org tenant scopes, queues due daily
 /// syncs, executes queued runs, reclaims stale runs and purges raw
 /// payloads past retention. A tick failure logs and the loop
@@ -32,10 +32,11 @@ public sealed class SyncWorkerService(
                     "Sync tick: orgs={Organizations} queued={Queued} " +
                     "succeeded={Succeeded} failed={Failed} " +
                     "reclaimed={Reclaimed} rawPurged={RawPurged} " +
-                    "anomaliesCreated={AnomaliesCreated}.",
+                    "anomaliesCreated={AnomaliesCreated} " +
+                    "anomalySweepRan={AnomalySweepRan}.",
                     report.Organizations, report.Queued, report.Succeeded,
                     report.Failed, report.Reclaimed, report.RawPurged,
-                    report.AnomaliesCreated);
+                    report.AnomaliesCreated, report.AnomalySweepRan);
             }
             catch (OperationCanceledException)
                 when (stoppingToken.IsCancellationRequested)

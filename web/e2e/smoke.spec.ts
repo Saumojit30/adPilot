@@ -12,7 +12,10 @@ test('seeded user logs in and sees the shell', async ({ page }) => {
   await page.click('button[type=submit]')
   await expect(page.getByText('Workspace ready')).toBeVisible()
   await expect(page.getByLabel('Organization')).toBeVisible()
-  await page.getByRole('link', { name: 'Dashboard' }).click()
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Dashboard', exact: true })
+    .click()
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 })
 
@@ -61,7 +64,10 @@ test('seeded dashboard KPIs and campaign drill-down', async ({ page }) => {
   await page.click('button[type=submit]')
   await expect(page.getByText('Workspace ready')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Dashboard' }).click()
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Dashboard', exact: true })
+    .click()
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
   const spendCard = page.locator('.kpi', { hasText: 'Spend' })
   await expect
@@ -76,7 +82,10 @@ test('seeded dashboard KPIs and campaign drill-down', async ({ page }) => {
   await expect(page.locator('.kpi', { hasText: 'ROAS' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Channels' })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Campaigns' }).first().click()
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Campaigns', exact: true })
+    .click()
   await expect(page.getByRole('heading', { name: 'Campaigns' })).toBeVisible()
   const firstCampaign = page.locator('tbody tr th a').first()
   await expect(firstCampaign).toBeVisible()

@@ -415,3 +415,29 @@ does not run every minute. Post-sync hook evaluation is unaffected.
 Tests: `SyncTickCadenceTests` — tick default/config/fallback,
 sweep interval default/config, never-synced account picked up on
 the next tick, sweep first-tick/59m/60m cadence under a fake clock.
+
+## 13. Amendment 2026-12-21 — sync poisoning + silent swallows
+
+Seeded KPIs stayed 0.00 in CI runs 50715364178 and 50793379846
+even after the §12 tick fix. Diagnosis: if
+`CompleteRunSuccessAsync` throws on `SaveChanges`, its pending
+metric/audit inserts stay tracked on the scoped DbContext;
+`FailRunAsync` reused that context, so recording the failure
+retried the poisoned inserts, threw again, and stranded the run
+Running. `QueueAsync` then kept returning the active run and the
+account never synced until 30-minute stale reclaim. The
+scheduler swallowed the escape count-only (no logging), so CI
+evidence was just a KPI timeout.
+
+Fixes: (1) `FailRunAsync` clears the change tracker and
+re-fetches run/account fresh, so recording a failure can only
+write the failure; (2) executor wraps failure-recording — if
+even that throws (DB down) it logs and reports Failed, stale
+reclaim remains the backstop; (3) scheduler per-org/per-run/
+sweep catches and executor failure paths log structured errors
+with org/run/account ids (no secrets); (4) CI compose-smoke
+gains a pre-Playwright diagnostic polling seeded `lastSyncUtc`
+(~180s), dumping sync-runs + Worker logs + overview 30d/60d on
+timeout. Regression tests: `SyncPoisoningTests` (poisoned
+context → run Failed, poison never lands, next queue creates a
+fresh run; scheduler logs per-org failure).

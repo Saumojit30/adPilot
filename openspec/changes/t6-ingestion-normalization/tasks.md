@@ -106,3 +106,20 @@ verification + user review, as with T2–T5 — task 7.5 stays open.
       T10 design sweep note
 - [ ] 8.5 CI green: compose-smoke seeded KPI poll passes on the
       real stack (archive stays blocked on this + user review)
+
+## 9. Bugfix 2026-12-21 — sync poisoning (CI 50793379846)
+
+- [x] 9.1 `FailRunAsync` isolation: clear change tracker,
+      re-fetch run/account; pending inserts from a failed
+      `CompleteRunSuccessAsync` cannot rethrow or strand the
+      run Running (design §13)
+- [x] 9.2 Executor failure-recording wrapped + logged;
+      scheduler per-org/per-run/sweep catches log structured
+      errors with ids, never count-only
+- [x] 9.3 Regression tests `SyncPoisoningTests`: poisoned
+      context, account freed for next queue, scheduler log
+- [x] 9.4 CI compose-smoke diagnostic before Playwright:
+      poll seeded lastSyncUtc ~180s, dump sync-runs + Worker
+      logs + overview 30d/60d on timeout
+- [ ] 9.5 CI green: diagnostic + Playwright seeded KPI poll
+      pass on the real stack (archive stays blocked)

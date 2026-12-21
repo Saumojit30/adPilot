@@ -1,8 +1,9 @@
 # T11 — Vue alerts screen
 
-Status: DRAFT proposal, awaiting user approval of design §10
-decisions. Planning only; no `src/`/`web/`/`tests/` changes in
-this commit. Backlog task T11 in `docs/task-backlog.md`
+Status: APPROVED 2026-12-21 — all six design §10 decisions
+RESOLVED as recommended; implemented locally (see design §12
+verification record), CI/Playwright verification pending,
+not archived. Backlog task T11 in `docs/task-backlog.md`
 (depends on T10, T8; FR-5.2, FR-5.3; done when "Acknowledge,
 snooze, dismiss work"). T0–T3 archived/CI-verified; T4–T7
 CI-verified; T8/T9 implemented, compose/Playwright verification

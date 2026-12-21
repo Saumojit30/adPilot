@@ -1,6 +1,7 @@
 # T11 design — Vue alerts screen
 
-Status: DRAFT, decisions in §10 awaiting user approval.
+Status: APPROVED 2026-12-21 — all six §10 decisions RESOLVED
+as recommended; implemented as designed (verification §12).
 Ground verified in repo 2026-12-21: T10 API as implemented
 (`AnomalyDto` fields, filters, state machine, permissions),
 `web/src/lib/nav.ts` Alerts gated on `analytics.read`,
@@ -223,3 +224,28 @@ As proposal: sensitivity UI/PATCH (decision 6), bulk
 archiving T4–T10. Forbidden: client anomaly computation,
 float formatting, authz-by-hiding claims, tenant from
 client, optimistic invented status.
+
+## 12. Verification record (2026-12-21, local)
+
+Implemented as designed; all six decisions RESOLVED as
+recommended (badge fetch on mount/org-switch/route/action, no
+polling; snooze presets 1/3/7/30d; default status=Open server
+sort; dashboard summary card hidden at zero; no bulk; no
+sensitivity UI). Nav permission corrected `analytics.read` →
+`anomalies.read`. Backend untouched — no `src/`/`tests/`
+changes; T10 endpoints consumed as-is, no gap found.
+
+Receipts: Vitest 52/52 (33 prior + 18 new alerts + 1 nav),
+ESLint clean `--max-warnings 0`, `vue-tsc` clean, Vite build
+clean (main bundle 116 kB / 45 kB gzip; AlertsView lazy chunk
+7.9 kB), `openspec validate --all` 12 passed 0 failed
+(2 pre-existing tenant-context warnings).
+
+Notes/deviations: none from the approved design. Row exit is
+applied from the returned DTO (replace/remove + total adjust)
+with a transient notice; 409/404 show the problem and refetch.
+Playwright seeded-alerts smoke is written with retry-relative
+count assertions (ack mutates seeded state) and is CI-only —
+UNVERIFIED until a green compose run. MSW/Vitest evidence
+proves client logic only, never the real API. T4–T11 remain
+unarchived until CI green + user review.

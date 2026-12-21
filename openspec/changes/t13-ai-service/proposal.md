@@ -1,7 +1,8 @@
 # T13 — AI service: MCP client, LLM adapter, numeric validator
 
-Status: DRAFT — awaiting user approval of design §10
-decisions. Backlog task T13 in `docs/task-backlog.md`
+Status: IMPLEMENTED 2026-12-21 — all 6 design §10 decisions
+approved as recommended (RESOLVED below); not archived
+pending CI green + user review. Backlog task T13 in `docs/task-backlog.md`
 (depends on T12; FR-6.3, FR-6.4; done when "SEC-9 to
 SEC-12 pass with the fake LLM"). T0–T12 implemented;
 archiving remains out of scope. One change per task
@@ -115,3 +116,12 @@ from the prompt or request body beyond the report token;
 numbers in output not traceable to tool results; user
 JWT forwarding; secrets (LLM key, report token) in logs;
 weakening SEC-9..SEC-12 or validator tolerance to pass.
+
+## Decisions RESOLVED (2026-12-21, user approved recommendations)
+
+1. Fake LLM default + config-gated OpenAI-compatible adapter.
+2. Validator reject + one repair + Failed.
+3. Tool cap 8 enforced in service (SEC-9).
+4. Markdown sections + [tc:N] citations.
+5. Report token only; service internal-only in compose.
+6. pip + pinned requirements.txt (Python 3.12).

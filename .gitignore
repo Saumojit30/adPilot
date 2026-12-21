@@ -24,3 +24,8 @@ logs/
 
 # Reqnroll generated code
 *.feature.cs
+
+# Python (ai-service)
+__pycache__/
+.pytest_cache/
+.venv/

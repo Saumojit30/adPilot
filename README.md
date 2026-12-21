@@ -8,13 +8,13 @@
 ![Vue 3](https://img.shields.io/badge/Vue%203-dashboard-42B883)
 ![Python FastAPI planned](https://img.shields.io/badge/FastAPI-planned-009688)
 
-> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived**. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented and CI-verified** (run 50648709822), awaiting archive after review. **T6 (normalizer, idempotent ingestion, sync worker) is implemented and CI-verified** (run 50658275939), awaiting archive. **T7 (analytics API + Redis cache) is implemented and CI-verified** (run 50660377935), awaiting archive. **T8 (Vue shell) and T9 (dashboard pages) are implemented** under their approved OpenSpec changes and locally verified (Vitest/MSW + build); the first compose/Playwright CI run ([50667019942](https://github.com/Saumojit30/adPilot/actions/runs/50667019942)) **failed** compose-smoke (Api never became ready — seed-on-startup was fatal when first-boot migrations timed out); a bounded-retry fix is implemented locally and awaits CI verification on the next push. Build + web jobs were green in that run. **T10 (anomaly detector + alerts API) is implemented** under its approved OpenSpec change and locally verified (seeded acceptance: exactly 3 pinned alerts, controls silent); CI verification pending. **T11 (Vue alerts screen) is implemented** under its approved OpenSpec change and locally verified (Vitest/MSW + build); Playwright seeded-alerts smoke is written and CI-only until green. **T12 (MCP server) is implemented** under its approved OpenSpec change and locally verified (SEC-1–SEC-8 unit/host tests over fake stores; SEC-2 RLS + compose MCP smoke CI-only, unverified until green). Everything from T13 onward is planned, not built, and is labelled as such throughout this README.
+> **Status (2026-12-20):** Foundation tasks **T0–T3 are done, CI-verified, and archived**. **T4 (roles, invitations, org switching, audit) and T5 (connector interface, mock connectors, seed generator) are implemented and CI-verified** (run 50648709822), awaiting archive after review. **T6 (normalizer, idempotent ingestion, sync worker) is implemented and CI-verified** (run 50658275939), awaiting archive. **T7 (analytics API + Redis cache) is implemented and CI-verified** (run 50660377935), awaiting archive. **T8 (Vue shell) and T9 (dashboard pages) are implemented** under their approved OpenSpec changes and locally verified (Vitest/MSW + build); the first compose/Playwright CI run ([50667019942](https://github.com/Saumojit30/adPilot/actions/runs/50667019942)) **failed** compose-smoke (Api never became ready — seed-on-startup was fatal when first-boot migrations timed out); a bounded-retry fix is implemented locally and awaits CI verification on the next push. Build + web jobs were green in that run. **T10 (anomaly detector + alerts API) is implemented** under its approved OpenSpec change and locally verified (seeded acceptance: exactly 3 pinned alerts, controls silent); CI verification pending. **T11 (Vue alerts screen) is implemented** under its approved OpenSpec change and locally verified (Vitest/MSW + build); Playwright seeded-alerts smoke is written and CI-only until green. **T12 (MCP server) is implemented** under its approved OpenSpec change and locally verified (SEC-1–SEC-8 unit/host tests over fake stores; SEC-2 RLS + compose MCP smoke CI-only, unverified until green). **T13 (AI service) is implemented** under its approved OpenSpec change and locally verified (pytest 28/28, SEC-9–SEC-12 with fake LLM/MCP; compose generate smoke CI-only). Everything from T14 onward is planned, not built, and is labelled as such throughout this README.
 
 ## Overview
 
 Agencies and in-house teams run campaigns across Google, Meta, and Amazon, each with its own API, field names, and currency conventions. AdPilot connects those accounts per organization (tenant), normalizes daily campaign metrics into one schema, and serves analytics, anomaly alerts, and AI-written reports on top — with tenant isolation enforced at two independent barriers so one organization's data can never surface in another's dashboard, cache, or AI report.
 
-### Built today (T0–T12)
+### Built today (T0–T13)
 
 - **Modular monolith** — six .NET projects with a strict inward dependency rule, enforced by an architecture test that fails the build on a forbidden reference.
 - **Schema + row-level security** — 17-table EF Core model, composite tenant foreign keys, and model-generated SQL Server RLS (FILTER + BLOCK predicates) over all 14 protected tables.
@@ -29,13 +29,14 @@ Agencies and in-house teams run campaigns across Google, Meta, and Amazon, each 
 - **Anomaly detector + alerts API (T10)** — pure decimal detector (ADR-007: trailing 14-day median/MAD, robust z-score, no ML) with three directional rules (spend spike up, CTR drop, conversions collapse) behind dual relative+z gates, Medium/High severity bands, org Sensitivity scaling the z gate, minimum-volume guards, plain-language explanations; post-sync evaluation over the full sync window + 14-day baseline shadow (composite hook with T7 cache invalidation, failures isolated) plus an hourly Worker safety-net sweep; dedupe unique key (org, campaign, metric, date) — re-sync updates Open alerts in place, never resurrects acknowledged/snoozed/dismissed, restatement clearing the condition auto-resolves with system actor; lifecycle API (`GET /anomalies` Viewer+, acknowledge/snooze/dismiss Analyst+ — first Analyst≠Viewer split), decimal-string observed/expected/score, lazy snooze expiry, audit fail-closed. Seeded acceptance pinned exactly: 3 High alerts (Org A Google Spend day 52, Org A Meta CTR day 55, Org B Amazon Conversions day 57), zero weekend/noise/paused alerts.
 - **Vue alerts screen (T11)** — `/alerts` server-paged list (severity/status/metric/campaign+channel/date, observed vs expected, explanation verbatim) with status/severity URL filter state (default Open), lifecycle actions gated on `anomalies.write` (acknowledge one-click, snooze presets 1/3/7/30 days, dismiss with false-positive confirm; Viewer read-only — hiding is UX, API enforces), row-exit feedback from server responses only (no optimistic status), 409/404 problem + refetch, open-count nav badge (fetch on mount/org-switch/route/action, no polling, cleared on org switch, count in the link's accessible name), dashboard summary card (open/high counts + latest, hidden at zero). Decimal strings end to end: spend money in org reporting currency, CTR fraction as percent by string point-shift, conversions grouped decimal — no float formatting.
 - **MCP tool server (T12)** — stateless Streamable HTTP `POST /mcp` on the official `ModelContextProtocol.AspNetCore` 2.5.0 SDK; dedicated report token (HS256, own `Mcp:SigningKey`, aud `mcp`, scope `read`, 10-minute, report-bound — a user JWT is rejected 401) with tenant/role taken from claims only, never tool arguments; four strictly read-only tools (`get_performance_summary`, `get_campaign_breakdown`, `list_anomalies`, `get_budget_recommendations` — the last gated by new `recommendations.read`, Analyst+, empty until T16) with per-role `tools/list` filtering, strict argument validation (unknown properties rejected, ≤366-day ranges, limit ≤50), decimal-string result envelopes with per-report `toolCallId` sequence and sanitized strings, fail-closed AuditLog row per authenticated call, and in-memory rate limits (60/min/org + 32/report). No HTTP minting endpoint yet — that is T14.
+- **AI service (T13)** — Python 3.12 FastAPI `POST /generate`: official MCP streamable-HTTP client with the report token as bearer (user JWT never reaches it, no DB access), deterministic fake LLM by default (scripted normal/invented/injection/9-call/tool-error plans, zero network/cost) with a config-gated OpenAI-compatible real provider (temperature 0, prompt `report-v1`, fixed sections), 8-tool-call cap (9th refused, SEC-9), tool output treated as untrusted data (SEC-10), and a Decimal-exact numeric validator — every figure must cite `[tc:N]` and match the cited tool result within half-a-unit tolerance, derived figures cite both inputs and recompute, recommendation ids must be returned ones; one repair regeneration, then Failed with violations (SEC-11). Concurrent reports share no mutable state (SEC-12); token/key never logged. Saving reports is T14.
 - **Cross-cutting** — Serilog structured JSON logs with correlation IDs, RFC 9457 problem details with stable error codes, health/readiness endpoints, OpenAPI in Development, Docker Compose stack, GitHub Actions CI with Testcontainers integration tests against real SQL Server.
 
 ### Planned (not built yet)
 
 | Capability | Task |
 | --- | --- |
-| Python FastAPI AI service (number-validated reports) | T13/T14 |
+| Reports API + UI (save/view generated reports) | T14 |
 | ELK log aggregation profile | T15 (droppable) |
 | Rule-based budget recommendations | T16 (droppable) |
 
@@ -69,7 +70,7 @@ flowchart TB
 
     subgraph external["External / planned"]
         ADS["Google / Meta / Amazon Ads<br/>mock connectors (T5)"]
-        AI["Python FastAPI AI service<br/>(planned, T13)"]
+        AI["Python FastAPI AI service<br/>(T13)"]
         ELK["ELK profile<br/>Elasticsearch, Logstash, Kibana<br/>(optional, unverified, T15)"]
     end
 
@@ -119,7 +120,7 @@ Known limits are documented honestly in the specs: session context is applicatio
 | Auth | JWT HS256 access tokens, rotating hashed refresh tokens, PBKDF2 password hashing | Built |
 | Logging | Serilog structured JSON, correlation IDs | Built |
 | Frontend | Vue 3 + TypeScript + Vite + Pinia + Vue Router, custom CSS tokens | Shell built (T8); pages T9/T11/T14 |
-| AI service | Python FastAPI, MCP client, LLM adapter, number validator | Planned (T13) |
+| AI service | Python FastAPI, MCP client, LLM adapter, number validator | Implemented (T13), locally verified |
 | Log aggregation | Elasticsearch / Logstash / Kibana (Compose profile) | Planned, unverified (T15) |
 | Tests | xunit v3, Reqnroll BDD, Testcontainers (real SQL Server) | Built, run in CI |
 | CI/CD | GitHub Actions: build, unit/BDD/integration tests, compose smoke | Built, green |
@@ -247,6 +248,7 @@ Package versions are pinned centrally in `Directory.Packages.props`; nullable re
 | T10 detector + seeded acceptance + alerts API (SQLite substitute) | ✅ Locally verified | UnitTests 340/340, Specs 26/26 (2026-12-21, T10); dedupe-under-RLS/concurrent evaluation/migration on SQL Server pending CI |
 | T11 alerts screen (Vitest/MSW client logic, build) | ✅ Locally verified | Vitest 52/52, lint/typecheck/build clean (2026-12-21, T11); Playwright seeded-alerts smoke CI-only, unverified until green |
 | T12 MCP server (SEC-1–SEC-8 unit/host, fake stores) | ✅ Locally verified | UnitTests 390/390, Specs 26/26 (2026-12-21, T12); SEC-2 RLS Testcontainers + compose MCP smoke CI-only, unverified until green |
+| T13 AI service (SEC-9–SEC-12, validator matrix, fake MCP/LLM) | ✅ Locally verified | pytest 28/28 (2026-12-21, T13); compose generate smoke + CI ai job CI-only, unverified until green |
 | Compose nginx serving + Playwright real-stack smoke (login/switch, seeded KPIs, drill-down) | ❌ CI failed, fix pending CI | [Run 50667019942](https://github.com/Saumojit30/adPilot/actions/runs/50667019942): build+web green, compose-smoke Api never ready (seed-on-startup fatal after migration timeout); bounded-retry fix local, unverified until next CI run |
 | ELK profile | ⚠️ Unverified | Full wiring is T15 |
 
@@ -269,7 +271,7 @@ Local identity/tenant API tests run against EF Core SQLite in-memory as a substi
 | T10 | Anomaly detector + alerts API | ⚠️ Implemented, locally verified; CI pending |
 | T11 | Vue alerts screen | ⚠️ Implemented, locally verified; Playwright CI pending |
 | T12 | MCP server: tools, token validation, security tests | ⚠️ Implemented, locally verified; CI pending |
-| T13 | AI service: MCP client, LLM adapter, validator | Planned |
+| T13 | AI service: MCP client, LLM adapter, validator | ⚠️ Implemented, locally verified; CI pending |
 | T14 | Reports API + UI | Planned |
 | T15 | Structured logging checks + ELK profile | Planned (droppable) |
 | T16 | Budget recommendations (rule-based) | Planned (droppable) |

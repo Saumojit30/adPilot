@@ -96,6 +96,34 @@ jobs:
       - name: Build
         run: npm run build
 
+  # AI service (T13): Python 3.12, pinned requirements, pytest with
+  # fake LLM + fake MCP (SEC-9..SEC-12, validator matrix).
+  ai:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-service/requirements-dev.txt
+
+      - name: Install (pinned requirements)
+        run: pip install -r requirements-dev.txt
+
+      - name: Unit tests (pytest)
+        run: |
+          set +e
+          python -m pytest tests -q 2>&1 | tee pytest.log
+          rc=${PIPESTATUS[0]}
+          { echo '### AI service tests (pytest)'; echo '```'; tail -n 20 pytest.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
   # Real compose-up smoke: builds the Dockerfiles, starts SQL Server + Redis,
   # applies migrations on Api startup (dev-only sa path), and requires the
   # readiness endpoint to report both dependencies healthy.
@@ -205,6 +233,13 @@ jobs:
       # auth, per-role tool filtering, seeded summary spend.
       - name: MCP smoke (report token, tools, summary)
         run: python3 deploy/ci/mcp-smoke.py
+
+      # T13: AI generate over the real stack — fake LLM, MCP tools,
+      # numeric validator, citations resolve.
+      - name: AI smoke (generate report, fake LLM)
+        run: |
+          curl -fsS http://localhost:8000/health/live
+          python3 deploy/ci/ai-smoke.py
 
       - name: Dump compose state + logs on failure
         if: failure()

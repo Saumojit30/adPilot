@@ -100,6 +100,24 @@ services:
       redis:
         condition: service_healthy
 
+  # AI service (T13): FastAPI + MCP client + numeric validator.
+  # Fake LLM by default (no key, no cost); real provider config-gated.
+  ai-service:
+    build:
+      context: ../ai-service
+    environment:
+      MCP_BASE_URL: "http://mcp:8080/mcp"
+      LLM_PROVIDER: "${ADPILOT_LLM_PROVIDER:-fake}"
+      LLM_API_KEY: "${ADPILOT_LLM_API_KEY:-}"
+      LLM_MODEL: "${ADPILOT_LLM_MODEL:-}"
+      LLM_BASE_URL: "${ADPILOT_LLM_BASE_URL:-https://api.openai.com/v1}"
+    # Published for local debugging only; in production the AI
+    # service is reachable only from the Compose network.
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mcp
+
   # Web shell (T8): nginx serves the Vue SPA and reverse-proxies
   # /api/ to the Api — same-origin, no CORS (design §7).
   web:

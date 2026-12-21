@@ -167,7 +167,7 @@ and name appears sanitized or not at all.
   health, request validation, token never in logs
   (log-capture assertion).
 
-## 10. Decisions (recommendation first)
+## 10. Decisions — RESOLVED 2026-12-21 (all recommendations approved)
 
 1. **LLM provider default** — fake deterministic default;
    real provider config-gated OpenAI-compatible adapter
@@ -201,3 +201,19 @@ and name appears sanitized or not at all.
    no uv; pinned requirements match the repo's
    central-pinning habit (.NET Directory.Packages.props,
    npm lockfile) without new tooling.
+
+## 11. Implementation notes (2026-12-21)
+
+- Official Python MCP SDK `mcp==2.4.0` streamable-HTTP client;
+  bearer via httpx2 client headers. Structured content envelope
+  consumed verbatim; auth failure classified from the exception
+  chain (401) without logging the token.
+- FakeLlmClient is stateless: plan state derives from message
+  history, so concurrent reports share nothing (SEC-12).
+- Validator derived-figure recomputation covers percentage
+  change, ratio, difference, and sum over cited leaves.
+- Local verification: pytest 28/28 (validator matrix, SEC-9..12,
+  API envelope, log secrecy, real-adapter parsing via mock
+  transport); uvicorn health/validation smoke on localhost.
+  Compose generate smoke + CI ai job are CI-only, unverified
+  until green. Backend untouched.

@@ -1,6 +1,8 @@
 using AdPilot.Application.Analytics;
 using AdPilot.Application.Tenancy;
 using AdPilot.Domain;
+using AdPilot.Infrastructure.Analytics;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -211,5 +213,60 @@ public sealed class AnalyticsCacheTests
                 .Sum(p => decimal.Parse((string)p.Value!));
             Assert.Equal(decimal.Parse((string)point.Value!), channelSum);
         }
+    }
+
+    [Fact]
+    public async Task Cache_cancellation_fails_open_to_store()
+    {
+        // Regression (CI 50793379846): cache-internal
+        // TaskCanceledException must not 500 the analytics read.
+        var h = new Harness();
+        h.Cache.ThrowCancellationOnAccess = true;
+        using var scope = h.Tenant.BeginOrganization(OrgA);
+        var overview = await h.Service().GetOverviewAsync(
+            Range, CancellationToken.None);
+        Assert.Equal("1000.00", overview.Totals.Spend.Value?.ToString());
+        Assert.Equal(1, h.Store.OverviewCalls);
+    }
+
+    [Fact]
+    public async Task Redis_cache_concurrent_canceled_callers_fail_open()
+    {
+        // Regression (CI 50793379846): concurrent dashboard callers
+        // whose request tokens are already canceled (frontend
+        // abort/remount) must all fail open to a miss against an
+        // unreachable Redis \u2014 none may throw from the cache layer.
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Redis"] = "127.0.0.1:6399",
+            })
+            .Build();
+        var cache = new RedisAnalyticsCache(
+            configuration, new AnalyticsCacheOptions(),
+            NullLogger<RedisAnalyticsCache>.Instance);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        var gets = Enumerable.Range(0, 12).Select(_ => cache.GetAsync(
+            OrgA, "overview", "from=x&to=y", canceled.Token));
+        var entries = await Task.WhenAll(gets);
+        Assert.All(entries, e => Assert.Null(e.Value));
+
+        // Set/invalidate with canceled tokens are no-ops, not throws.
+        await cache.SetAsync(OrgA, 0, "overview", "from=x&to=y", "{}", canceled.Token);
+        await cache.InvalidateAsync(OrgA, canceled.Token);
+    }
+
+    [Fact]
+    public async Task Redis_cache_unconfigured_fails_open()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+        var cache = new RedisAnalyticsCache(
+            configuration, new AnalyticsCacheOptions(),
+            NullLogger<RedisAnalyticsCache>.Instance);
+        var entry = await cache.GetAsync(
+            OrgA, "overview", "from=x&to=y", CancellationToken.None);
+        Assert.Null(entry.Value);
     }
 }

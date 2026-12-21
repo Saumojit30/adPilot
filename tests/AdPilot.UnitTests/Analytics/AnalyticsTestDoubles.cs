@@ -128,6 +128,7 @@ public sealed class FakeAnalyticsCache(TimeProvider clock)
     private readonly TimeSpan _ttl = TimeSpan.FromMinutes(15);
 
     public bool ThrowOnAccess { get; set; }
+    public bool ThrowCancellationOnAccess { get; set; }
     public int Invalidations { get; private set; }
     public IReadOnlyCollection<string> Keys => _entries.Keys.ToList();
 
@@ -174,6 +175,13 @@ public sealed class FakeAnalyticsCache(TimeProvider clock)
 
     private void ThrowIfConfigured()
     {
+        if (ThrowCancellationOnAccess)
+        {
+            // Cache-internal cancellation (CI 50793379846): must
+            // fail open, never surface as a 500.
+            throw new TaskCanceledException("cache connect canceled (test double)");
+        }
+
         if (ThrowOnAccess)
         {
             throw new InvalidOperationException("cache is down (test double)");

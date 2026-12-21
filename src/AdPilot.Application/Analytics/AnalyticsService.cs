@@ -458,9 +458,13 @@ public sealed class AnalyticsService(
             return await cache.GetAsync(
                 organizationId, endpoint, canonicalParams, ct);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
-            // Fail open (decision 3): cache failure never fails a read.
+            // Fail open (decision 3): cache failure never fails a read,
+            // cancellation included \u2014 a cache-internal
+            // TaskCanceledException (CI 50793379846) is not caller
+            // cancellation; genuine caller cancellation surfaces in
+            // the compute/store path below.
             logger.LogWarning(
                 ex, "Analytics cache read failed for {Endpoint}; serving uncached.",
                 endpoint);
@@ -477,7 +481,7 @@ public sealed class AnalyticsService(
             await cache.SetAsync(
                 organizationId, generation, endpoint, canonicalParams, value, ct);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
             logger.LogWarning(
                 ex, "Analytics cache write failed for {Endpoint}; continuing.",

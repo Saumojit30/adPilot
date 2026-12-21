@@ -7,14 +7,24 @@ using StackExchange.Redis;
 namespace AdPilot.Infrastructure.Analytics;
 
 /// <summary>
-/// Redis cache-aside for analytics aggregates (design §5, NFR-4,
-/// G2). Key = v1:analytics:{orgId}:{generation}:{endpoint}:{hash} —
+/// Redis cache-aside for analytics aggregates (design \u00a75, NFR-4,
+/// G2). Key = v1:analytics:{orgId}:{generation}:{endpoint}:{hash} \u2014
 /// organization id mandatory; invalidation increments the per-org
 /// generation counter, orphaning prior entries to TTL expiry (no
 /// KEYS/SCAN). Fail-open (decision 3): any Redis failure logs a
 /// structured warning and behaves as a miss / no-op write, never
 /// failing the read (NFR-6); readiness still reports Redis health
 /// separately. Short timeouts so fail-open is fast, not a hang.
+///
+/// Cancellation contract (2026-12-21 bugfix, CI 50793379846): cache
+/// internals never observe the caller's CancellationToken. The
+/// original connect gate waited on the request token outside the
+/// fail-open try, so concurrent dashboard requests aborted by the
+/// frontend surfaced TaskCanceledException as analytics 500s.
+/// Connect is now a lock-based single-flight task bounded by its
+/// own timeout, immune to waiter cancellation, and every cache
+/// operation catches all exceptions and fails open. Genuine caller
+/// cancellation surfaces in the compute/store path, never here.
 /// </summary>
 public sealed class RedisAnalyticsCache(
     IConfiguration configuration,
@@ -23,7 +33,10 @@ public sealed class RedisAnalyticsCache(
     : IAnalyticsCache, IAnalyticsCacheInvalidator
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
-    private readonly SemaphoreSlim _connectGate = new(1, 1);
+    private static readonly TimeSpan ConnectCooldown = TimeSpan.FromSeconds(5);
+    private readonly object _connectLock = new();
+    private Task<IDatabase?>? _connectTask;
+    private DateTimeOffset _lastConnectAttempt = DateTimeOffset.MinValue;
     private ConnectionMultiplexer? _multiplexer;
     private bool _unconfigured;
 
@@ -31,22 +44,26 @@ public sealed class RedisAnalyticsCache(
         Guid organizationId, string endpoint, string canonicalParams,
         CancellationToken ct)
     {
-        var db = await DatabaseAsync(ct);
-        if (db is null)
-        {
-            return new AnalyticsCacheEntry(null, 0);
-        }
-
         try
         {
+            var db = await DatabaseAsync();
+            if (db is null)
+            {
+                return new AnalyticsCacheEntry(null, 0);
+            }
+
             var generation = await GenerationAsync(db, organizationId);
             var value = await db.StringGetAsync(AnalyticsCacheKey.Build(
                 organizationId, generation, endpoint, canonicalParams));
             return new AnalyticsCacheEntry(
                 value.IsNull ? null : value.ToString(), generation);
         }
-        catch (Exception ex) when (IsRedisFailure(ex))
+        catch (Exception ex)
         {
+            // Fail open on ANY cache failure, cancellation included:
+            // the caller token is never passed into cache internals,
+            // so an OperationCanceledException here is cache-internal
+            // (connect/command timeout) and must not 500 the read.
             logger.LogWarning(
                 ex,
                 "Analytics cache read failed for {Endpoint}; serving uncached.",
@@ -59,20 +76,20 @@ public sealed class RedisAnalyticsCache(
         Guid organizationId, long generation, string endpoint,
         string canonicalParams, string value, CancellationToken ct)
     {
-        var db = await DatabaseAsync(ct);
-        if (db is null)
-        {
-            return;
-        }
-
         try
         {
+            var db = await DatabaseAsync();
+            if (db is null)
+            {
+                return;
+            }
+
             await db.StringSetAsync(
                 AnalyticsCacheKey.Build(
                     organizationId, generation, endpoint, canonicalParams),
                 value, options.Ttl);
         }
-        catch (Exception ex) when (IsRedisFailure(ex))
+        catch (Exception ex)
         {
             logger.LogWarning(
                 ex, "Analytics cache write failed for {Endpoint}; continuing.",
@@ -83,18 +100,18 @@ public sealed class RedisAnalyticsCache(
     public async Task InvalidateAsync(
         Guid organizationId, CancellationToken ct)
     {
-        var db = await DatabaseAsync(ct);
-        if (db is null)
-        {
-            return;
-        }
-
         try
         {
+            var db = await DatabaseAsync();
+            if (db is null)
+            {
+                return;
+            }
+
             await db.StringIncrementAsync(
                 AnalyticsCacheKey.GenerationKey(organizationId));
         }
-        catch (Exception ex) when (IsRedisFailure(ex))
+        catch (Exception ex)
         {
             // TTL backstop bounds the stale window; the failure is
             // visible in logs, never coupled to sync/account success.
@@ -114,21 +131,57 @@ public sealed class RedisAnalyticsCache(
         return value.IsNull ? 0 : (long)value;
     }
 
-    private async Task<IDatabase?> DatabaseAsync(CancellationToken ct)
+    // Single-flight connect, independent of any caller token: the
+    // first caller starts the shared connect task under the lock,
+    // concurrent callers await the same task, and a caller going
+    // away cannot cancel the attempt for the others. A recent
+    // failed attempt fails open fast for ConnectCooldown instead of
+    // reconnect-storming on every dashboard reload.
+    private async Task<IDatabase?> DatabaseAsync()
     {
-        if (_multiplexer is { IsConnected: true })
-        {
-            return _multiplexer.GetDatabase();
-        }
-
-        await _connectGate.WaitAsync(ct);
-        try
+        Task<IDatabase?> connectTask;
+        lock (_connectLock)
         {
             if (_multiplexer is { IsConnected: true })
             {
                 return _multiplexer.GetDatabase();
             }
 
+            if (_connectTask is { IsCompleted: false })
+            {
+                connectTask = _connectTask;
+            }
+            else if (_connectTask is not null
+                && DateTimeOffset.UtcNow - _lastConnectAttempt
+                    < ConnectCooldown)
+            {
+                return null;
+            }
+            else
+            {
+                _lastConnectAttempt = DateTimeOffset.UtcNow;
+                connectTask = _connectTask = ConnectAsync();
+            }
+        }
+
+        try
+        {
+            // Own bounded wait; the shared task itself is never
+            // canceled by a waiter timing out.
+            return await connectTask.WaitAsync(Timeout + Timeout);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex, "Redis connect did not complete; analytics cache fail-open.");
+            return null;
+        }
+    }
+
+    private async Task<IDatabase?> ConnectAsync()
+    {
+        try
+        {
             var connectionString = configuration.GetConnectionString("Redis");
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -149,25 +202,25 @@ public sealed class RedisAnalyticsCache(
             redisOptions.AsyncTimeout = (int)Timeout.TotalMilliseconds;
             redisOptions.AbortOnConnectFail = false;
             redisOptions.ConnectRetry = 0;
-            _multiplexer?.Dispose();
-            _multiplexer = await ConnectionMultiplexer.ConnectAsync(redisOptions);
-            return _multiplexer.GetDatabase();
+            var multiplexer = await ConnectionMultiplexer
+                .ConnectAsync(redisOptions);
+            ConnectionMultiplexer? replaced;
+            lock (_connectLock)
+            {
+                replaced = _multiplexer;
+                _multiplexer = multiplexer;
+            }
+
+            replaced?.Dispose();
+            return multiplexer.GetDatabase();
         }
-        catch (Exception ex) when (IsRedisFailure(ex))
+        catch (Exception ex)
         {
             logger.LogWarning(
                 ex, "Redis unreachable; analytics cache fail-open.");
             return null;
         }
-        finally
-        {
-            _connectGate.Release();
-        }
     }
-
-    private static bool IsRedisFailure(Exception ex) =>
-        ex is RedisException or InvalidOperationException
-            or TimeoutException or ArgumentException;
 }
 
 /// <summary>

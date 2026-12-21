@@ -98,3 +98,25 @@
   FxRate, CampaignId); offline script regenerated (817 lines,
   14 FILTER + 28 BLOCK predicates unchanged).
 - Archive deliberately left open until CI green + user review.
+
+## 8. Bugfix — cache cancellation 500s (2026-12-21, CI 50793379846)
+
+- [x] 8.1 Root cause: `RedisAnalyticsCache.DatabaseAsync` waited on
+      the connect semaphore with the caller's request token,
+      outside the fail-open try; `TaskCanceledException` was also
+      excluded from `IsRedisFailure` and from AnalyticsService
+      TryGet/TrySet catches. Concurrent dashboard requests aborted
+      by the frontend surfaced as analytics 500s (15/15 in CI),
+      violating decision 3 fail-open.
+- [x] 8.2 Fix: lock-based single-flight connect task with own
+      bounded timeout, immune to waiter cancellation; 5s
+      reconnect cooldown; cache internals never observe the caller
+      token; Get/Set/Invalidate catch all exceptions and fail
+      open; TryGet/TrySet swallow cache cancellation too (genuine
+      caller cancellation surfaces in compute/store).
+- [x] 8.3 Regression tests: cache-internal TaskCanceledException
+      fails open to store; 12 concurrent pre-canceled callers
+      against unreachable Redis all miss, none throw;
+      unconfigured Redis misses. UnitTests 349/349.
+- [ ] 8.4 CI green on compose (dashboard KPIs non-zero) — archive
+      stays blocked on it.

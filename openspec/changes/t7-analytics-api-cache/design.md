@@ -296,3 +296,20 @@ recommendations)
 6. **Aggregation:** raw SQL via TenantScopedSql *(recommended)*
    vs EF LINQ GroupBy. Raw matches project context + T3 helper;
    EF is dialect-portable but opaque for these shapes.
+
+## Bugfix note (2026-12-21): cache cancellation contract
+
+CI 50793379846: sync succeeded 6/6 and anomalies were created,
+yet all 15 analytics requests returned 500
+`TaskCanceledException` at the Redis connect gate
+(`_connectGate.WaitAsync(ct)`, caller request token, outside the
+fail-open try; cancellation also excluded from the service-level
+catches). Decision 3 (fail open) is now enforced structurally:
+connect is a lock-based single-flight task with its own bounded
+timeout and reconnect cooldown, cache internals never observe the
+caller token, and every cache operation catches all exceptions
+and fails open. AnalyticsService TryGet/TrySet likewise swallow
+cache cancellation; genuine caller cancellation surfaces in the
+compute/store path. Proven: exception site and catch-filter gaps
+in code + CI log. Inferred: exact interleaving (frontend
+abort/remount vs gate holder) that canceled each waiter.

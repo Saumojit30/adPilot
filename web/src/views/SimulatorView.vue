@@ -30,6 +30,8 @@ import {
   reasonCopy,
   redistributeTotalLock,
   simWindowFromQuery,
+  simulationProjectRequest,
+  simulationSaveScenarioRequest,
   warningCopy,
 } from '../lib/simulator'
 import { useAuthStore } from '../stores/auth'
@@ -126,19 +128,19 @@ async function runProject(mode: 'custom' | 'optimize'): Promise<void> {
   projecting.value = true
   projectError.value = null
   try {
-    const body: Record<string, unknown> = {
-      days: days.value,
+    const body = simulationProjectRequest(
+      days.value,
       mode,
-      totalDailyBudget: decimalStringFromCents(totalCents.value),
-    }
-    if (mode === 'custom') {
-      body.allocations = channels.value.map((channel) => ({
-        channel: channel.channel,
-        dailySpend: decimalStringFromCents(
-          allocations.value[channel.channel] ?? 0,
-        ),
-      }))
-    }
+      decimalStringFromCents(totalCents.value),
+      mode === 'custom'
+        ? channels.value.map((channel) => ({
+            channel: channel.channel,
+            dailySpend: decimalStringFromCents(
+              allocations.value[channel.channel] ?? 0,
+            ),
+          }))
+        : undefined,
+    )
     const result = await apiRequest<SimulationProjectDto>(
       '/simulations/project',
       { method: 'POST', body },
@@ -246,18 +248,17 @@ async function saveScenario(): Promise<void> {
   try {
     await apiRequest('/simulations/scenarios', {
       method: 'POST',
-      body: {
-        name: scenarioName.value.trim() || 'Untitled scenario',
-        days: days.value,
-        mode: 'custom',
-        totalDailyBudget: decimalStringFromCents(totalCents.value),
-        allocations: channels.value.map((channel) => ({
+      body: simulationSaveScenarioRequest(
+        scenarioName.value.trim() || 'Untitled scenario',
+        days.value,
+        decimalStringFromCents(totalCents.value),
+        channels.value.map((channel) => ({
           channel: channel.channel,
           dailySpend: decimalStringFromCents(
             allocations.value[channel.channel] ?? 0,
           ),
         })),
-      },
+      ),
     })
     scenarioName.value = ''
     await scenarios.reload()

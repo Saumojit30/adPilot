@@ -6,6 +6,8 @@ import {
   reasonCopy,
   redistributeTotalLock,
   simWindowFromQuery,
+  simulationProjectRequest,
+  simulationSaveScenarioRequest,
   warningCopy,
 } from '../lib/simulator'
 
@@ -85,6 +87,34 @@ describe('redistributeTotalLock', () => {
     )
     expect(next.meta).toBe(0)
     expect(next.google).toBe(2000)
+  })
+})
+
+describe('request payloads (API contract)', () => {
+  // CI 51224370437: UI sent `days`, strict API rejected it 400.
+  // Contract field is windowDays; only baseline GET query is days.
+  it('project body sends windowDays, never days', () => {
+    const body = simulationProjectRequest(60, 'optimize', d('4200.18'))
+    expect(body).toEqual({
+      windowDays: 60,
+      mode: 'optimize',
+      totalDailyBudget: '4200.18',
+    })
+    expect(body).not.toHaveProperty('days')
+    const custom = simulationProjectRequest(30, 'custom', d('100.00'), [
+      { channel: 'google', dailySpend: d('100.00') },
+    ])
+    expect(custom.windowDays).toBe(30)
+    expect(custom.allocations).toHaveLength(1)
+    expect(custom).not.toHaveProperty('days')
+  })
+
+  it('save-scenario body sends windowDays, never days', () => {
+    const body = simulationSaveScenarioRequest('Plan', 90, d('100.00'), [
+      { channel: 'meta', dailySpend: d('100.00') },
+    ])
+    expect(body.windowDays).toBe(90)
+    expect(body).not.toHaveProperty('days')
   })
 })
 

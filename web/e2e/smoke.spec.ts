@@ -16,7 +16,7 @@ test('seeded user logs in and sees the shell', async ({ page }) => {
     .getByRole('navigation', { name: 'Primary' })
     .getByRole('link', { name: 'Dashboard', exact: true })
     .click()
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
 })
 
 test('register, create two orgs, switch between them', async ({ page }) => {
@@ -27,7 +27,7 @@ test('register, create two orgs, switch between them', async ({ page }) => {
   await page.fill('#password', 'Password123')
   await page.click('button[type=submit]')
   // No-org funnel -> create organization.
-  await expect(page.getByRole('heading', { name: 'Create organization' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Create organization', exact: true })).toBeVisible()
   await page.fill('#name', 'E2E Org One')
   await page.click('button[type=submit]')
   await expect(page.getByText('Workspace ready')).toBeVisible()
@@ -36,7 +36,7 @@ test('register, create two orgs, switch between them', async ({ page }) => {
   await page.getByLabel('Organization').selectOption('__create__')
   await page.fill('#name', 'E2E Org Two')
   await page.click('button[type=submit]')
-  await expect(page.getByRole('heading', { name: 'E2E Org Two' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'E2E Org Two', exact: true })).toBeVisible()
 
   const switcher = page.getByLabel('Organization')
   const options = await switcher.locator('option').all()
@@ -48,7 +48,7 @@ test('register, create two orgs, switch between them', async ({ page }) => {
   }
   expect(orgOneValue).not.toBe('')
   await switcher.selectOption(orgOneValue)
-  await expect(page.getByRole('heading', { name: 'E2E Org One' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'E2E Org One', exact: true })).toBeVisible()
 })
 
 // T9 (US-4/US-5): seeded login -> dashboard KPIs -> campaigns ->
@@ -68,7 +68,7 @@ test('seeded dashboard KPIs and campaign drill-down', async ({ page }) => {
     .getByRole('navigation', { name: 'Primary' })
     .getByRole('link', { name: 'Dashboard', exact: true })
     .click()
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
   const spendCard = page.locator('.kpi', { hasText: 'Spend' })
   await expect
     .poll(
@@ -93,17 +93,17 @@ test('seeded dashboard KPIs and campaign drill-down', async ({ page }) => {
     )
     .not.toContain('0.00')
   await expect(page.locator('.kpi', { hasText: 'ROAS' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Channels' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Channels', exact: true })).toBeVisible()
 
   await page
     .getByRole('navigation', { name: 'Primary' })
     .getByRole('link', { name: 'Campaigns', exact: true })
     .click()
-  await expect(page.getByRole('heading', { name: 'Campaigns' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Campaigns', exact: true })).toBeVisible()
   const firstCampaign = page.locator('tbody tr th a').first()
   await expect(firstCampaign).toBeVisible()
   await firstCampaign.click()
-  await expect(page.getByRole('heading', { name: 'Daily metrics' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Daily metrics', exact: true })).toBeVisible()
   await expect(page.locator('tbody tr').first()).toBeVisible()
 })
 
@@ -125,13 +125,26 @@ test('seeded alerts visible and acknowledge flow', async ({ page }) => {
     .getByRole('navigation', { name: 'Primary' })
     .getByRole('link', { name: /Alerts/ })
     .click()
-  await expect(page.getByRole('heading', { name: 'Alerts' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Alerts', exact: true })).toBeVisible()
 
   const rows = page.locator('tbody tr')
   await expect
     .poll(
       async () => {
+        // Count only a settled page: reloading then counting
+        // immediately reads 0 before Vue fetches/renders, and
+        // every poll iteration repeated that race (CI
+        // 51224370437: API returned 2 alerts, 919 bytes, rows
+        // stayed 0 for 120s). Same settle discipline as KPI poll.
+        await page
+          .waitForLoadState('networkidle', { timeout: 10_000 })
+          .catch(() => undefined)
+        const count = await rows.count()
+        if (count > 0) return count
         await page.reload()
+        await page
+          .waitForLoadState('networkidle', { timeout: 10_000 })
+          .catch(() => undefined)
         return rows.count()
       },
       { timeout: 120_000, intervals: [5_000] },
@@ -174,13 +187,13 @@ test('seeded report generation completes with citations', async ({ page }) => {
     .getByRole('navigation', { name: 'Primary' })
     .getByRole('link', { name: 'Reports', exact: true })
     .click()
-  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible()
 
   await page.fill('#report-prompt', 'Summarize ad performance for the period.')
   await page.getByRole('button', { name: 'Generate report' }).click()
 
   // Detail page: status chip reaches Completed, citations render.
-  await expect(page.getByRole('heading', { name: 'Report' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Report', exact: true })).toBeVisible()
   await expect
     .poll(
       async () => {
@@ -191,7 +204,7 @@ test('seeded report generation completes with citations', async ({ page }) => {
     )
     .toBe('Completed')
   await expect(page.locator('.report-content')).toContainText('[tc:')
-  await expect(page.getByRole('heading', { name: 'Citations' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Citations', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Export .md' })).toBeVisible()
 })
 
@@ -212,7 +225,7 @@ test('seeded budget simulator optimal split', async ({ page }) => {
     .getByRole('link', { name: 'Budget simulator', exact: true })
     .click()
   await expect(
-    page.getByRole('heading', { name: 'Budget simulator' }),
+    page.getByRole('heading', { name: 'Budget simulator', exact: true }),
   ).toBeVisible()
 
   const optimal = page.getByTestId('apply-optimal')

@@ -32,6 +32,56 @@ export function simWindowFromQuery(
   return { days: 30, corrected: true }
 }
 
+export interface SimulationAllocationInput {
+  channel: string
+  dailySpend: DecimalString
+}
+
+/**
+ * POST /simulations/project body. The API contract field is
+ * `windowDays` (strict unknown-field validation rejects `days`;
+ * only the baseline GET query parameter is `days`). CI
+ * 51224370437 caught the UI sending `days` here.
+ */
+export interface SimulationProjectRequest {
+  windowDays: SimWindow
+  mode: 'custom' | 'optimize'
+  totalDailyBudget: DecimalString
+  allocations?: SimulationAllocationInput[]
+}
+
+export function simulationProjectRequest(
+  windowDays: SimWindow,
+  mode: 'custom' | 'optimize',
+  totalDailyBudget: DecimalString,
+  allocations?: SimulationAllocationInput[],
+): SimulationProjectRequest {
+  return {
+    windowDays,
+    mode,
+    totalDailyBudget,
+    ...(allocations ? { allocations } : {}),
+  }
+}
+
+/** POST /simulations/scenarios body (same windowDays contract). */
+export interface SimulationSaveScenarioRequest {
+  name: string
+  windowDays: SimWindow
+  mode: 'custom'
+  totalDailyBudget: DecimalString
+  allocations: SimulationAllocationInput[]
+}
+
+export function simulationSaveScenarioRequest(
+  name: string,
+  windowDays: SimWindow,
+  totalDailyBudget: DecimalString,
+  allocations: SimulationAllocationInput[],
+): SimulationSaveScenarioRequest {
+  return { name, windowDays, mode: 'custom', totalDailyBudget, allocations }
+}
+
 /** Decimal string -> integer cents, string math only (half-up >2dp). */
 export function centsFromDecimalString(value: DecimalString): number {
   const negative = value.startsWith('-')

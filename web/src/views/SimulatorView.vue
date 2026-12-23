@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { ApiProblem, apiRequest } from '../api/client'
 import type {
@@ -29,6 +29,7 @@ import {
   decimalStringFromCents,
   reasonCopy,
   redistributeTotalLock,
+  simChannelFromQuery,
   simWindowFromQuery,
   simulationProjectRequest,
   simulationSaveScenarioRequest,
@@ -56,6 +57,7 @@ watch(
   (state) => {
     if (!state.corrected) return
     const query: LocationQueryRaw = { ...route.query }
+    delete query.windowDays
     if (state.days === 30) delete query.days
     else query.days = state.days
     void router.replace({ query })
@@ -65,6 +67,7 @@ watch(
 
 function setDays(value: number): void {
   const query: LocationQueryRaw = { ...route.query }
+  delete query.windowDays
   if (value === 30) delete query.days
   else query.days = value
   void router.replace({ query })
@@ -76,6 +79,25 @@ const baseline = useFetch<SimulationBaselineDto>(
 
 const currency = computed(() => baseline.data.value?.currency ?? 'INR')
 const channels = computed(() => baseline.data.value?.channels ?? [])
+
+// Alert deep-link context (?channel=google): highlight that
+// channel's row once the baseline confirms it exists; unknown
+// channels are ignored. Display only — math is untouched.
+const focusChannel = computed(() => {
+  const requested = simChannelFromQuery(route.query)
+  if (!requested) return null
+  return channels.value.some((c) => c.channel === requested)
+    ? requested
+    : null
+})
+watch(focusChannel, (channel) => {
+  if (!channel) return
+  void nextTick(() => {
+    document
+      .querySelector(`[data-channel-row="${channel}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  })
+})
 const hasBaselineData = computed(
   () =>
     baseline.data.value !== null &&
@@ -426,6 +448,8 @@ function confidenceClass(confidence: string): string {
         v-for="channel in channels"
         :key="channel.channel"
         class="channel-row"
+        :class="{ 'focused-channel': channel.channel === focusChannel }"
+        :data-channel-row="channel.channel"
       >
         <div class="channel-head">
           <span
@@ -434,6 +458,9 @@ function confidenceClass(confidence: string): string {
             aria-hidden="true"
           ></span>
           <strong>{{ channelLabel(channel.channel) }}</strong>
+          <span v-if="channel.channel === focusChannel" class="focus-badge">
+            From alert
+          </span>
           <span :class="confidenceClass(channel.confidence)">
             {{ channel.confidence }} confidence
           </span>
@@ -789,5 +816,20 @@ td {
 th:first-child,
 td:first-child {
   text-align: left;
+}
+.channel-row.focused-channel {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 8px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.focus-badge {
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
 }
 </style>

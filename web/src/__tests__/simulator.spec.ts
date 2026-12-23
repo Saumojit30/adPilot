@@ -5,7 +5,9 @@ import {
   decimalStringFromCents,
   reasonCopy,
   redistributeTotalLock,
+  simChannelFromQuery,
   simWindowFromQuery,
+  simulatorRouteForChannel,
   simulationProjectRequest,
   simulationSaveScenarioRequest,
   warningCopy,
@@ -144,5 +146,33 @@ describe('window query + copy', () => {
     expect(reasonCopy('highest_marginal_return')).toBe(
       'Highest marginal return',
     )
+  })
+})
+
+describe('alert deep link (wrap-up)', () => {
+  it('builds simulator route with windowDays and channel', () => {
+    expect(simulatorRouteForChannel('google')).toEqual({
+      path: '/simulator',
+      query: { windowDays: '30', channel: 'google' },
+    })
+    expect(simulatorRouteForChannel('meta', 60).query).toEqual({
+      windowDays: '60',
+      channel: 'meta',
+    })
+  })
+
+  it('parses windowDays alias and channel, ignores malformed', () => {
+    expect(simWindowFromQuery({ windowDays: '60' })).toEqual({
+      days: 60,
+      corrected: false,
+    })
+    expect(simWindowFromQuery({ windowDays: '45' })).toEqual({
+      days: 30,
+      corrected: true,
+    })
+    expect(simChannelFromQuery({ channel: 'Google' })).toBe('google')
+    expect(simChannelFromQuery({})).toBeNull()
+    expect(simChannelFromQuery({ channel: 'a b;drop' })).toBeNull()
+    expect(simChannelFromQuery({ channel: ['google'] })).toBeNull()
   })
 })

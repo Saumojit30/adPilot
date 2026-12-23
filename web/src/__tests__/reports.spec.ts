@@ -4,7 +4,13 @@ import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { renderReportMarkdown } from '../lib/markdown'
-import { promptExcerpt, reportQueryFromQuery, violationText } from '../lib/reports'
+import {
+  copyReportMarkdown,
+  promptExcerpt,
+  reportMarkdownForExport,
+  reportQueryFromQuery,
+  violationText,
+} from '../lib/reports'
 import { useAuthStore } from '../stores/auth'
 import ReportDetailView from '../views/ReportDetailView.vue'
 import ReportsView from '../views/ReportsView.vue'
@@ -273,5 +279,37 @@ describe('report detail (FR-6.3–6.5)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('copy markdown (wrap-up)', () => {
+  const citations = [{ toolCallId: '1', toolName: 'get_performance_summary' }]
+
+  it('builds export-identical markdown with citations footer', () => {
+    expect(
+      reportMarkdownForExport('## Summary\nSpend 1 [tc:1].', citations),
+    ).toBe(
+      '## Summary\nSpend 1 [tc:1].\n\n## Citations\n' +
+        '- [tc:1] get_performance_summary\n',
+    )
+    expect(reportMarkdownForExport('plain', [])).toBe('plain')
+  })
+
+  it('copies via clipboard and reports denial without throwing', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    await expect(
+      copyReportMarkdown('body', citations, { writeText }),
+    ).resolves.toBe(true)
+    expect(writeText).toHaveBeenCalledWith(
+      'body\n\n## Citations\n- [tc:1] get_performance_summary\n',
+    )
+    await expect(
+      copyReportMarkdown('body', [], {
+        writeText: vi.fn().mockRejectedValue(new Error('denied')),
+      }),
+    ).resolves.toBe(false)
+    await expect(copyReportMarkdown('body', [], undefined)).resolves.toBe(
+      false,
+    )
   })
 })

@@ -18,7 +18,12 @@ export interface SimWindowQuery {
 export function simWindowFromQuery(
   query: Record<string, unknown>,
 ): SimWindowQuery {
-  const raw = query.days
+  // `windowDays` is the alert-link spelling; `days` is the
+  // simulator's own URL state. Accept both, windowDays first.
+  const raw =
+    typeof query.windowDays === 'string' && query.windowDays !== ''
+      ? query.windowDays
+      : query.days
   if (typeof raw !== 'string' || raw === '') {
     return { days: 30, corrected: false }
   }
@@ -234,4 +239,34 @@ const REASON_COPY: Record<string, string> = {
 
 export function reasonCopy(code: string): string {
   return REASON_COPY[code] ?? code
+}
+
+/**
+ * Route from an anomaly alert into the simulator, pre-selecting
+ * the alert's channel context (wrap-up demo flow). windowDays is
+ * the spelling simWindowFromQuery accepts as an alias.
+ */
+export function simulatorRouteForChannel(
+  channel: string,
+  windowDays: SimWindow = 30,
+): { path: string; query: Record<string, string> } {
+  return {
+    path: '/simulator',
+    query: { windowDays: String(windowDays), channel },
+  }
+}
+
+/**
+ * Parse ?channel= for simulator focus. Returns the lowercased
+ * channel slug, or null when absent/malformed; the view only
+ * highlights when the channel exists in the baseline, so an
+ * unknown channel is ignored, never an error.
+ */
+export function simChannelFromQuery(
+  query: Record<string, unknown>,
+): string | null {
+  const raw = query.channel
+  if (typeof raw !== 'string') return null
+  const slug = raw.trim().toLowerCase()
+  return /^[a-z0-9_-]+$/.test(slug) ? slug : null
 }

@@ -125,6 +125,15 @@ Migrations and seed run on first boot; KPIs populate within about a minute.
 
 **Demo tour:** Dashboard → Campaigns → campaign chart → Alerts → Budget Simulator → Reports → switch organization (top bar) and see a different tenant's data.
 
+## 90-second demo flow
+
+Sign in with the seeded login above, then:
+
+1. **Dashboard** — KPI cards (spend, conversions, ROAS, CPA) and the channel trend, populated by the Worker's first sync.
+2. **Alerts** — seeded anomalies (Google spend spike, Meta CTR crash) with plain-language explanations. Click **Open in Simulator** on one.
+3. **Budget Simulator** — the alert's channel is highlighted; drag its slider or apply the optimal split and watch projected revenue, confidence, and warnings update.
+4. **Reports** — generate a report; every figure carries a `[tc:N]` citation verified against the data. **Copy Markdown** or **Export .md** to take it away.
+
 | Service | URL |
 | --- | --- |
 | Web app | http://localhost:8080 |
@@ -154,7 +163,7 @@ openspec/     spec-driven change proposals and baseline specs
 
 ## Testing
 
-**433 .NET unit tests · 34 BDD scenarios · 75 frontend tests · 45 Python tests**, plus Testcontainers integration tests against real SQL Server and Redis in CI.
+**433 .NET unit tests · 34 BDD scenarios · 79 frontend tests · 45 Python tests**, plus Testcontainers integration tests against real SQL Server and Redis in CI.
 
 ```bash
 dotnet test adpilot.sln

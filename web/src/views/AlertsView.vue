@@ -19,6 +19,7 @@ import {
   snoozeUntilIso,
 } from '../lib/alerts'
 import { channelLabel } from '../lib/format'
+import { simulatorRouteForChannel } from '../lib/simulator'
 import { useAlertsStore } from '../stores/alerts'
 import { useAuthStore } from '../stores/auth'
 
@@ -280,6 +281,13 @@ function openCampaign(event: MouseEvent, alert: AnomalyDto) {
                   {{ alert.campaignName }}
                 </RouterLink>
                 <span class="muted channel">{{ channelLabel(alert.channel) }}</span>
+                <RouterLink
+                  class="sim-link"
+                  :to="simulatorRouteForChannel(alert.channel)"
+                  :aria-label="`Open ${channelLabel(alert.channel)} in Budget Simulator`"
+                >
+                  Open in Simulator
+                </RouterLink>
               </th>
               <td>{{ alert.metricDate }}</td>
               <td>{{ formatAlertValue(alert.metric, alert.observed, currency) }}</td>
@@ -447,5 +455,10 @@ td {
   gap: 12px;
   align-items: center;
   margin-top: 14px;
+}
+.sim-link {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
 }
 </style>

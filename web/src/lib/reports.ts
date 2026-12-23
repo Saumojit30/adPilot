@@ -1,4 +1,4 @@
-import type { ReportStatus } from '../api/types'
+import type { ReportCitationDto, ReportStatus } from '../api/types'
 
 // Reports list/detail helpers (T14 design §6): URL status filter
 // state with invalid-value correction (T11 pattern), prompt
@@ -69,4 +69,45 @@ export function violationText(violation: unknown): string {
     return JSON.stringify(violation)
   }
   return String(violation)
+}
+
+/**
+ * Markdown exactly as the .md export serves it: stored content
+ * verbatim plus the citations footer (ReportsController.Export).
+ * Copy uses this so clipboard and download never diverge.
+ */
+export function reportMarkdownForExport(
+  contentMarkdown: string,
+  citations: ReportCitationDto[],
+): string {
+  if (citations.length === 0) return contentMarkdown
+  const footer = citations
+    .map((c) => `- [tc:${c.toolCallId}] ${c.toolName}`)
+    .join('\n')
+  return `${contentMarkdown}\n\n## Citations\n${footer}\n`
+}
+
+export interface ClipboardLike {
+  writeText(text: string): Promise<void>
+}
+
+/**
+ * Copy via the Clipboard API. Returns false (never throws) when
+ * unavailable or denied — insecure context, permissions — so the
+ * view can show a fallback message pointing at Export .md.
+ */
+export async function copyReportMarkdown(
+  contentMarkdown: string,
+  citations: ReportCitationDto[],
+  clipboard: ClipboardLike | undefined = globalThis.navigator?.clipboard,
+): Promise<boolean> {
+  if (!clipboard) return false
+  try {
+    await clipboard.writeText(
+      reportMarkdownForExport(contentMarkdown, citations),
+    )
+    return true
+  } catch {
+    return false
+  }
 }

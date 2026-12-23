@@ -8,7 +8,12 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useFetch } from '../composables/useFetch'
 import { renderReportMarkdown } from '../lib/markdown'
-import { isTerminalStatus, promptExcerpt, violationText } from '../lib/reports'
+import {
+  copyReportMarkdown,
+  isTerminalStatus,
+  promptExcerpt,
+  violationText,
+} from '../lib/reports'
 import { useAuthStore } from '../stores/auth'
 
 // Report detail (FR-6.3–6.5, design §6/§7): polls every 3s while
@@ -107,6 +112,31 @@ async function exportMarkdown(): Promise<void> {
   }
 }
 
+const copied = ref(false)
+const copyError = ref<string | null>(null)
+let copiedTimer: ReturnType<typeof setTimeout> | null = null
+async function copyMarkdown(): Promise<void> {
+  const detailData = detail.data.value
+  if (!detailData?.contentMarkdown) return
+  copyError.value = null
+  const ok = await copyReportMarkdown(
+    detailData.contentMarkdown,
+    detailData.citations,
+  )
+  if (!ok) {
+    copyError.value = 'Copy failed — use Export .md instead.'
+    return
+  }
+  copied.value = true
+  if (copiedTimer !== null) clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => {
+    copied.value = false
+  }, 2000)
+}
+onBeforeUnmount(() => {
+  if (copiedTimer !== null) clearTimeout(copiedTimer)
+})
+
 function generateAgain(): void {
   // Failed rows are immutable history; retry is a new report
   // (decision 4). The list form is pre-filled by hand from here.
@@ -154,6 +184,15 @@ function generateAgain(): void {
         >
           Export .md
         </button>
+        <button type="button" class="btn" @click="copyMarkdown">
+          {{ copied ? 'Copied ✓' : 'Copy Markdown' }}
+        </button>
+        <span v-if="copied" class="muted" role="status">
+          Copied to clipboard
+        </span>
+        <span v-if="copyError" class="error" role="alert">
+          {{ copyError }}
+        </span>
         <span v-if="exportError" class="error" role="alert">{{ exportError }}</span>
       </div>
     </section>

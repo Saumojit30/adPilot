@@ -29,3 +29,6 @@ logs/
 __pycache__/
 .pytest_cache/
 .venv/
+
+# Graphify knowledge graph output (regenerable)
+graphify-out/

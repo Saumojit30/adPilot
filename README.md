@@ -154,7 +154,7 @@ openspec/     spec-driven change proposals and baseline specs
 
 ## Testing
 
-**428 .NET unit tests · 34 BDD scenarios · 73 frontend tests · 43 Python tests**, plus Testcontainers integration tests against real SQL Server and Redis in CI.
+**433 .NET unit tests · 34 BDD scenarios · 75 frontend tests · 45 Python tests**, plus Testcontainers integration tests against real SQL Server and Redis in CI.
 
 ```bash
 dotnet test adpilot.sln
@@ -169,7 +169,6 @@ Every feature starts as a reviewed OpenSpec proposal with acceptance criteria be
 - Ad connectors are deterministic mocks — the pipeline is real, but no live Google/Meta/Amazon API calls yet.
 - Alerts are in-app only (no email); report export is Markdown (no PDF).
 - The optional ELK profile is wired but not yet verified end to end.
-- One browser-level CI test (seeded dashboard KPIs) is a known open issue; the badge shows real status.
 
 ## Documentation
 

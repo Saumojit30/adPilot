@@ -74,7 +74,7 @@ def main() -> int:
     total = baseline["totalDailyBudget"]
     status, text = call(
         API, "POST", "/api/v1/simulations/project", token,
-        {"days": 30, "mode": "optimize", "totalDailyBudget": total},
+        {"windowDays": 30, "mode": "optimize", "totalDailyBudget": total},
     )
     assert status == 200, f"optimize failed: {status} {text}"
     project = json.loads(text)
@@ -96,7 +96,7 @@ def main() -> int:
         API, "POST", "/api/v1/simulations/scenarios", token,
         {
             "name": "CI optimal split",
-            "days": 30,
+            "windowDays": 30,
             "mode": "optimize",
             "totalDailyBudget": total,
         },

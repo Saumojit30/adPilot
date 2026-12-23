@@ -128,6 +128,7 @@ public sealed class SimulationService(
                 new
                 {
                     totals = project.Projected,
+                    modelBaseline = project.ModelBaseline,
                     delta = project.Delta,
                     channels = project.Channels,
                 }, JsonOptions),
@@ -252,6 +253,15 @@ public sealed class SimulationService(
         var baselineRoas = baselineTotal == 0
             ? (decimal?)null
             : baselineRevenue / baselineTotal;
+        // Delta denominator is the curve at the current allocation,
+        // not actual baseline revenue: projected is a model output,
+        // so comparing it to actuals mixes fit error into the
+        // allocation gain (optimal split showed delta -40.53 in CI
+        // while shifting toward the higher marginal ROAS).
+        var modelBaselineRevenue = Parse(result.ModelBaselineDailyRevenue);
+        var modelBaselineRoas = result.ModelBaselineBlendedRoas is null
+            ? (decimal?)null
+            : Parse(result.ModelBaselineBlendedRoas);
         var projectedRevenue = Parse(result.ProjectedDailyRevenue);
         var projectedRoas = result.BlendedRoas is null
             ? (decimal?)null
@@ -285,6 +295,11 @@ public sealed class SimulationService(
                 MetricCalculator.FormatMoney(baselineRevenue),
                 MetricCalculator.FormatTrimmed(baselineConversions),
                 MetricCalculator.FormatRatio(baselineRoas)),
+            new SimulationTotalsDto(
+                result.ModelBaselineDailySpend,
+                result.ModelBaselineDailyRevenue,
+                result.ModelBaselineDailyConversions,
+                result.ModelBaselineBlendedRoas),
             new ProjectedTotalsDto(
                 MetricCalculator.FormatMoney(input.TotalDailyBudget),
                 result.ProjectedDailyRevenue,
@@ -293,12 +308,14 @@ public sealed class SimulationService(
                 result.ImpactLowDailyRevenue,
                 result.ImpactHighDailyRevenue),
             new SimulationDeltaDto(
-                MetricCalculator.FormatMoney(projectedRevenue - baselineRevenue),
-                MetricCalculator.FormatRatio(
-                    MetricCalculator.ChangePct(projectedRevenue, baselineRevenue)),
-                baselineRoas is null || projectedRoas is null
+                MetricCalculator.FormatMoney(
+                    projectedRevenue - modelBaselineRevenue),
+                MetricCalculator.FormatRatio(MetricCalculator.ChangePct(
+                    projectedRevenue, modelBaselineRevenue)),
+                modelBaselineRoas is null || projectedRoas is null
                     ? null
-                    : MetricCalculator.FormatRatio(projectedRoas - baselineRoas)),
+                    : MetricCalculator.FormatRatio(
+                        projectedRoas - modelBaselineRoas)),
             result.Channels,
             warnings.ToList());
         return (project, baseline);

@@ -59,6 +59,7 @@ public sealed class SimulationsApiTests
             History.UseSeededOrgA = true;
             History.Scripted.Clear();
             Ai.Unavailable = false;
+            Ai.FitRevenueScale = 1m;
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -253,6 +254,43 @@ public sealed class SimulationsApiTests
             googleSpend >= Dec(google, "recommendedMinDailySpend"));
         Assert.NotEmpty(json.RootElement.GetProperty("warnings")
             .EnumerateArray().ToList());
+    }
+
+    [Fact]
+    public async Task Delta_is_model_vs_model_when_fit_sits_below_actuals()
+    {
+        // Regression (CI smoke delta -40.53): fitted curve 1% below
+        // actuals made the optimal split look negative when delta
+        // compared projected (model) to baseline (actual). Delta
+        // must compare against the model at the current allocation.
+        _factory.Ai.FitRevenueScale = 0.99m;
+        var owner = await OwnerAsync();
+        using var baseline = await BaselineAsync(owner.AccessToken);
+        var total = baseline.RootElement
+            .GetProperty("totalDailyBudget").GetString()!;
+
+        var response = await SendAsync(
+            HttpMethod.Post, "/api/v1/simulations/project", owner.AccessToken,
+            new { windowDays = 30, totalDailyBudget = total, mode = "optimize" });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync(Ct));
+        var root = json.RootElement;
+        var actualRevenue = Dec(root.GetProperty("baseline"), "dailyRevenue");
+        var modelRevenue = Dec(
+            root.GetProperty("modelBaseline"), "dailyRevenue");
+        var projectedRevenue = Dec(
+            root.GetProperty("projected"), "dailyRevenue");
+        var delta = Dec(root.GetProperty("delta"), "dailyRevenue");
+
+        // Fit error present: model and projection both below actuals…
+        Assert.True(modelRevenue < actualRevenue);
+        Assert.True(projectedRevenue < actualRevenue);
+        // …yet the allocation gain is honestly positive.
+        Assert.True(delta > 0);
+        Assert.Equal(projectedRevenue - modelRevenue, delta);
+        Assert.True(
+            Dec(root.GetProperty("delta"), "dailyRevenuePct") > 0);
     }
 
     [Fact]

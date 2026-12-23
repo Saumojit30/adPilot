@@ -120,6 +120,11 @@ public sealed record ProjectDto(
     string Mode,
     string TotalDailyBudget,
     SimulationTotalsDto Baseline,
+    // Curve-projected totals at the current allocation. Delta is
+    // measured against this (same model both sides), not against
+    // actual baseline revenue — otherwise fit error masquerades as
+    // allocation loss. Baseline actuals stay displayed as-is.
+    SimulationTotalsDto ModelBaseline,
     ProjectedTotalsDto Projected,
     SimulationDeltaDto Delta,
     IReadOnlyList<ProjectChannelDto> Channels,
@@ -201,6 +206,10 @@ public sealed record ProjectChannelInput(
 
 public sealed record AiProjectResult(
     IReadOnlyList<ProjectChannelDto> Channels,
+    string ModelBaselineDailySpend,
+    string ModelBaselineDailyRevenue,
+    string ModelBaselineDailyConversions,
+    string? ModelBaselineBlendedRoas,
     string ProjectedDailyRevenue,
     string ProjectedDailyConversions,
     string? BlendedRoas,

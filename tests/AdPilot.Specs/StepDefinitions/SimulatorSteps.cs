@@ -140,8 +140,18 @@ public sealed class SimulatorSteps : IDisposable
             var revenue = results.Sum(
                 r => decimal.Parse(r.ProjectedRevenue,
                     CultureInfo.InvariantCulture));
+            var modelBaselineRevenue = channels.Sum(c =>
+                decimal.Parse(
+                    c.RevenueModel.A, CultureInfo.InvariantCulture)
+                * c.CurrentDailySpend);
+            var currentTotal = channels.Sum(c => c.CurrentDailySpend);
             return Task.FromResult(new AiProjectResult(
                 results,
+                Money(currentTotal),
+                Money(modelBaselineRevenue),
+                "20",
+                MetricCalculator.FormatRatio(
+                    modelBaselineRevenue / currentTotal),
                 Money(revenue),
                 "20",
                 MetricCalculator.FormatRatio(revenue / totalDailyBudget),

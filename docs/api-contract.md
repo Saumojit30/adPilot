@@ -148,7 +148,7 @@ Reports (M6) and budgets (M7)
 | GET /reports/{id}/export | V | format=md or pdf | FR-6.5 |
 | GET and PUT /budgets/current | D | Total budget and per-channel limits (planned; not built) | FR-7.1 |
 | GET /simulations/baseline?days=30\|60\|90 | V | Fitted channel curves summary, current daily averages, bounds, confidence, warnings (T16) | FR-7.2 |
-| POST /simulations/project | V | Custom allocations or bounded optimal split at a fixed total; projected revenue/conversions/ROAS, impact range, marginal ROAS, confidence, reasons, warnings; decimal-string money, cent-exact sum (T16) | FR-7.2 |
+| POST /simulations/project | V | Custom allocations or bounded optimal split at a fixed total; projected revenue/conversions/ROAS, impact range, marginal ROAS, confidence, reasons, warnings; `delta` compares projected against `modelBaseline` (curve at current allocation, same model both sides), while `baseline` stays actual historical averages; decimal-string money, cent-exact sum (T16) | FR-7.2 |
 | POST /simulations/scenarios | A | Save scenario snapshot (server-recomputed); audited (T16) | FR-7.3 |
 | GET /simulations/scenarios | V | Paged scenario history, optional status filter (T16) | FR-7.3 |
 | GET /simulations/scenarios/{id} | V | Scenario detail with immutable snapshot (T16) | FR-7.3 |

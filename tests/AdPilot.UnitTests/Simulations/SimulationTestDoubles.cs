@@ -63,6 +63,12 @@ public sealed class FakeAiSimulationClient : IAiSimulationClient
     public int ProjectCalls { get; private set; }
     public bool Unavailable { get; set; }
 
+    /// <summary>
+    /// Scales the fitted revenue curve below actuals (fit error) so
+    /// tests can prove delta is model-vs-model, not vs actuals.
+    /// </summary>
+    public decimal FitRevenueScale { get; set; } = 1m;
+
     public Task<IReadOnlyList<FittedChannel>> FitAsync(
         IReadOnlyList<FitChannelInput> channels, CancellationToken ct)
     {
@@ -97,7 +103,7 @@ public sealed class FakeAiSimulationClient : IAiSimulationClient
 
             return new FittedChannel(
                 channel.Channel,
-                Power(revenueSum / spendSum, usable),
+                Power(revenueSum / spendSum * FitRevenueScale, usable),
                 Power(conversionsSum / spendSum, usable),
                 "medium",
                 ["saturation_not_observed"]);
@@ -194,8 +200,22 @@ public sealed class FakeAiSimulationClient : IAiSimulationClient
             warnings.Add("total_budget_changed");
         }
 
+        var modelBaselineRevenue = channels.Sum(
+            c => CurveValue(c.RevenueModel, c.CurrentDailySpend));
+        var modelBaselineConversions = channels.Sum(
+            c => CurveValue(c.ConversionsModel, c.CurrentDailySpend));
+        var currentTotal = channels.Sum(c => c.CurrentDailySpend);
         return Task.FromResult(new AiProjectResult(
             results,
+            Money(currentTotal),
+            Money(modelBaselineRevenue),
+            MetricCalculator.FormatTrimmed(Math.Round(
+                modelBaselineConversions, 2,
+                MidpointRounding.AwayFromZero)),
+            currentTotal <= 0
+                ? null
+                : MetricCalculator.FormatRatio(
+                    modelBaselineRevenue / currentTotal),
             Money(projectedRevenue),
             MetricCalculator.FormatTrimmed(
                 Math.Round(projectedConversions, 2,

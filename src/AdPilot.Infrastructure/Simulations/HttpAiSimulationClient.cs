@@ -104,8 +104,20 @@ public sealed class HttpAiSimulationClient(
         }
 
         var projected = root.GetProperty("projected");
+        if (!root.TryGetProperty("modelBaseline", out var modelBaseline))
+        {
+            // Delta is only meaningful against the model-at-current
+            // totals; never fabricate it from actuals.
+            throw new SimulationUnavailableException(
+                "ai-service simulator omitted modelBaseline");
+        }
+
         return new AiProjectResult(
             channelResults,
+            GetString(modelBaseline, "dailySpend") ?? "0.00",
+            GetString(modelBaseline, "dailyRevenue") ?? "0.00",
+            GetString(modelBaseline, "dailyConversions") ?? "0",
+            GetString(modelBaseline, "blendedRoas"),
             GetString(projected, "dailyRevenue") ?? "0.00",
             GetString(projected, "dailyConversions") ?? "0",
             GetString(projected, "blendedRoas"),

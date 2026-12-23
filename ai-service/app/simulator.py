@@ -586,6 +586,24 @@ def project(request: ProjectRequest) -> dict:
     current_total = sum(
         float(_parse_decimal(c.currentDailySpend)) for c in channels
     )
+    # Model-at-current-allocation totals: the delta denominator.
+    # Comparing projected (curve) against actual historical revenue
+    # mixes fit error with allocation gain — a curve that sits below
+    # actuals makes even the optimal split look negative (CI smoke
+    # delta -40.53). Same model both sides isolates the allocation
+    # effect; actual baseline stays displayed separately in .NET.
+    model_current_revenue = sum(
+        _curve_value(
+            c.revenueModel, float(_parse_decimal(c.currentDailySpend))
+        )
+        for c in channels
+    )
+    model_current_conversions = sum(
+        _curve_value(
+            c.conversionsModel, float(_parse_decimal(c.currentDailySpend))
+        )
+        for c in channels
+    )
     if abs(total - current_total) > 0.005:
         overall_warnings.add("total_budget_changed")
 
@@ -597,6 +615,16 @@ def project(request: ProjectRequest) -> dict:
             for c, a in zip(channels, allocations)
         ],
         "channels": channel_results,
+        "modelBaseline": {
+            "dailySpend": _money(current_total),
+            "dailyRevenue": _money(model_current_revenue),
+            "dailyConversions": _fmt(model_current_conversions, 2),
+            "blendedRoas": (
+                None
+                if current_total <= 0
+                else _fmt(model_current_revenue / current_total, 4)
+            ),
+        },
         "projected": {
             "dailyRevenue": _money(projected_revenue),
             "dailyConversions": _fmt(projected_conversions, 2),

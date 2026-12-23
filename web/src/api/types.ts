@@ -393,6 +393,9 @@ export interface SimulationProjectDto {
   mode: string
   totalDailyBudget: DecimalString
   baseline: SimulationTotalsDto
+  /** Curve-projected totals at the current allocation; delta is
+   * measured against this, not actual baseline revenue. */
+  modelBaseline: SimulationTotalsDto
   projected: ProjectedTotalsDto
   delta: SimulationDeltaDto
   channels: ProjectChannelDto[]

@@ -373,7 +373,8 @@ function confidenceClass(confidence: string): string {
           {{ formatMoney(projection.projected.impactLowDailyRevenue, currency) }}
           –
           {{ formatMoney(projection.projected.impactHighDailyRevenue, currency) }}
-          · Δ {{ formatMoney(projection.delta.dailyRevenue, currency) }}
+          · Δ vs model at current split
+          {{ formatMoney(projection.delta.dailyRevenue, currency) }}
           <template v-if="projection.delta.dailyRevenuePct">
             ({{ formatDecimal(projection.delta.dailyRevenuePct) }}%)
           </template>

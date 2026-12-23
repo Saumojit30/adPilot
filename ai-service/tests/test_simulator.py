@@ -197,6 +197,41 @@ def test_optimizer_never_increases_low_confidence_channel():
     assert by_channel["meta"] <= 1000.00
 
 
+def test_model_baseline_is_curve_at_current_allocation():
+    # Delta denominator: same model at current split, so fit error
+    # vs actuals cannot make the optimal split look negative.
+    result = project(
+        ProjectRequest(
+            modelVersion="sim-v1",
+            mode="optimize",
+            totalDailyBudget="2000.00",
+            channels=[
+                project_channel("google", 3.0, 1, 1000),
+                project_channel("meta", 2.9, 1, 1000),
+            ],
+        )
+    )
+    assert result["modelBaseline"]["dailySpend"] == "2000.00"
+    assert result["modelBaseline"]["dailyRevenue"] == "5900.00"
+    assert float(result["projected"]["dailyRevenue"]) > 5900.00
+
+    at_current = project(
+        ProjectRequest(
+            modelVersion="sim-v1",
+            mode="custom",
+            totalDailyBudget="2000.00",
+            channels=[
+                project_channel("google", 3.0, 1, 1000, allocation=1000),
+                project_channel("meta", 2.9, 1, 1000, allocation=1000),
+            ],
+        )
+    )
+    assert (
+        at_current["projected"]["dailyRevenue"]
+        == at_current["modelBaseline"]["dailyRevenue"]
+    )
+
+
 def test_custom_projection_extrapolation_warning_and_marginal():
     result = project(
         ProjectRequest(

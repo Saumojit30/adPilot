@@ -31,6 +31,33 @@ public sealed class TenantArchitectureTests
     }
 
     [Fact]
+    public void Production_no_unquoted_reserved_sql_aliases()
+    {
+        Assert.Empty(
+            TenantSourceScanRules.ScanReservedSqlAliases(Production));
+    }
+
+    [Theory]
+    [InlineData("SELECT COUNT(Id) AS RowCount FROM Metric")]
+    [InlineData("SELECT Id AS User FROM AppUser")]
+    public void Synthetic_reserved_sql_alias_is_reported(string sql)
+    {
+        var files = new[] { ("src/X.cs", sql) };
+        Assert.Single(
+            TenantSourceScanRules.ScanReservedSqlAliases(files));
+    }
+
+    [Fact]
+    public void Bracket_quoted_reserved_sql_alias_is_not_reported()
+    {
+        var files = new[]
+        {
+            ("src/X.cs", "SELECT COUNT(Id) AS [RowCount] FROM Metric"),
+        };
+        Assert.Empty(TenantSourceScanRules.ScanReservedSqlAliases(files));
+    }
+
+    [Fact]
     public void Production_org_id_claim_reads_confined()
     {
         Assert.Empty(TenantSourceScanRules.ScanOrgIdClaimReads(Production));

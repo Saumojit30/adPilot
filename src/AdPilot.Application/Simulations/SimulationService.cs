@@ -488,7 +488,11 @@ public sealed class SimulationService(
             var spendSum = channel.Rows.Sum(r => r.Spend);
             var revenueSum = channel.Rows.Sum(r => r.Revenue);
             var conversionsSum = channel.Rows.Sum(r => r.Conversions);
-            var currentSpend = spendSum / days;
+            // Bounds derive from the displayed (cent-rounded) current
+            // spend so baseline math is exact on any date; deriving
+            // from the unrounded average drifted by a cent when the
+            // seeded window shifted (CI 51212262628).
+            var currentSpend = RoundCents(spendSum / days);
             var recMin = RoundCents(currentSpend * 0.5m);
             var recMax = RoundCents(currentSpend * 1.5m);
             var hardMax = Math.Max(RoundCents(currentSpend * 3m), recMax);

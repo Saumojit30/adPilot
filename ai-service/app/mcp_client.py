@@ -148,7 +148,7 @@ class SdkMcpClientFactory:
         try:
             async with streamable_http_client(
                 self._base_url, http_client=http_client
-            ) as (read, write, _get_session_id):
+            ) as (read, write):  # mcp 2.4.0 yields 2 streams
                 async with ClientSession(read, write) as session:
                     try:
                         await session.initialize()

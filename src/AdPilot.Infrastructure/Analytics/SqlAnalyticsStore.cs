@@ -26,7 +26,7 @@ public sealed class SqlAnalyticsStore(
         COALESCE(SUM(m.Clicks), 0) AS Clicks,
         COALESCE(SUM(m.Conversions), 0) AS Conversions,
         COALESCE(SUM(m.ConversionValue * m.FxRate), 0) AS Revenue,
-        COUNT(m.Id) AS RowCount
+        COUNT(m.Id) AS [RowCount]
         """;
 
     public async Task<OrgAnalyticsInfo> GetOrgInfoAsync(CancellationToken ct)

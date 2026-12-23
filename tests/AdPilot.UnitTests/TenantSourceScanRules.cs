@@ -114,6 +114,33 @@ public static partial class TenantSourceScanRules
         return violations;
     }
 
+    /// <summary>
+    /// Raw SQL aliases that are T-SQL reserved words must be bracket
+    /// quoted: AS RowCount is a syntax error on SQL Server (CI
+    /// 51212262628) that SQLite substitutes never catch.
+    /// </summary>
+    public static IReadOnlyList<string> ScanReservedSqlAliases(
+        IEnumerable<(string Path, string Content)> files)
+    {
+        var violations = new List<string>();
+        foreach (var (path, content) in files)
+        {
+            if (path.Contains("Migrations", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (Match match in ReservedAliasRegex().Matches(content))
+            {
+                violations.Add(
+                    $"{path}: unquoted reserved SQL alias " +
+                    $"'{match.Groups[1].Value}'; bracket-quote it");
+            }
+        }
+
+        return violations;
+    }
+
     public static IReadOnlyList<string> ScanOrgIdClaimReads(
         IEnumerable<(string Path, string Content)> files) =>
         files
@@ -141,6 +168,11 @@ public static partial class TenantSourceScanRules
         DapperCallRegex(),
         SqlMapperRegex(),
     ];
+
+    [GeneratedRegex(
+        @"\bAS\s+(RowCount|User|Order|Group|Key|Index|Table|Column|Check|Primary|Foreign|References|Values|Select|From|Where|Percent|Plan)\b",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex ReservedAliasRegex();
 
     [GeneratedRegex(@"\bFromSql\w*\s*\(")]
     private static partial Regex FromSqlRegex();
